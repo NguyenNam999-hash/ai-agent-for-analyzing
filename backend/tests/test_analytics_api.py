@@ -1,0 +1,111 @@
+from app.core.config import get_settings
+from app.services import analytics_service
+from tests.helpers import bearer, signup_and_login
+
+
+def _fake_settings():
+    base = get_settings()
+    return base.model_copy(
+        update={
+            "agent_enabled": True,
+            "llm_api_key": "test-key",
+            "agent_database_url": "postgresql://retail_agent_ro:test@localhost:5432/app_db",
+            "agent_max_active_runs_per_user": 1,
+            "agent_max_runs_per_hour_per_user": 10,
+        }
+    )
+
+
+def _patch_analytics(monkeypatch, queued=True):
+    fake_settings = _fake_settings()
+    created_workers = []
+
+    monkeypatch.setattr(analytics_service, "get_settings", lambda: fake_settings)
+    monkeypatch.setattr(
+        analytics_service,
+        "check_dataset_ready",
+        lambda settings=None: {
+            "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+            "source_sha256": "x" * 64,
+            "schema_version": "1.0",
+            "clean_sales_rows": 1015072,
+            "clean_invoice_count": 39517,
+            "clean_revenue_vnd": 591028663200,
+        },
+    )
+    monkeypatch.setattr(analytics_service, "spawn_worker", lambda run_id: created_workers.append(str(run_id)))
+    return created_workers
+
+
+def test_analytics_endpoints_require_auth(client):
+    assert client.get("/api/analytics/dataset").status_code == 401
+    assert client.get("/api/analytics/runs").status_code == 401
+    assert client.post("/api/analytics/runs", json={"mode": "full"}).status_code == 401
+
+
+def test_dataset_and_full_run_lifecycle(client, monkeypatch):
+    created_workers = _patch_analytics(monkeypatch)
+    token = signup_and_login(client)
+    headers = bearer(token)
+
+    dataset = client.get("/api/analytics/dataset", headers=headers)
+    assert dataset.status_code == 200, dataset.text
+    assert dataset.json()["dataset_version"] == "retail_vn_online_retail_ii@1.0.0"
+    assert dataset.json()["model"]["id"] == "deepseek-v4.1-flash"
+
+    created = client.post("/api/analytics/runs", headers=headers, json={"mode": "full", "language": "auto"})
+    assert created.status_code == 202, created.text
+    run_id = created.json()["run_id"]
+    assert created.json()["status"] == "queued"
+    assert created.headers["location"] == f"/api/analytics/runs/{run_id}"
+    assert created_workers == [run_id]
+
+    # Active-run limit: a second run is rejected while the first is queued.
+    second = client.post("/api/analytics/runs", headers=headers, json={"mode": "question", "question": "Hi"})
+    assert second.status_code == 409
+    assert second.json()["detail"]["code"] == "ACTIVE_RUN_LIMIT"
+
+    listed = client.get("/api/analytics/runs", headers=headers)
+    assert listed.status_code == 200
+    assert listed.json()["total"] == 1
+    assert listed.json()["items"][0]["run_id"] == run_id
+
+    detail = client.get(f"/api/analytics/runs/{run_id}", headers=headers)
+    assert detail.status_code == 200
+    body = detail.json()
+    assert body["status"] == "queued"
+    assert body["report"] is None and body["rendered"] is None
+    assert body["question"].startswith("Analyze purchasing behavior for all six goals")
+
+    assert client.get(f"/api/analytics/runs/{run_id}/evidence", headers=headers).json() == {"items": []}
+    assert client.get(f"/api/analytics/runs/{run_id}/evidence/ev_9999", headers=headers).status_code == 404
+    export = client.get(f"/api/analytics/runs/{run_id}/export?format=markdown", headers=headers)
+    assert export.status_code == 409
+    assert export.json()["detail"]["code"] == "RUN_NOT_COMPLETED"
+
+    cancelled = client.post(f"/api/analytics/runs/{run_id}/cancel", headers=headers)
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    again = client.post(f"/api/analytics/runs/{run_id}/cancel", headers=headers)
+    assert again.status_code == 409
+    assert again.json()["detail"]["code"] == "RUN_ALREADY_FINISHED"
+
+
+def test_run_validation_and_question_mode_requirements(client, monkeypatch):
+    _patch_analytics(monkeypatch)
+    token = signup_and_login(client)
+    headers = bearer(token)
+    assert client.post("/api/analytics/runs", headers=headers, json={"mode": "question"}).status_code == 422
+    assert client.post("/api/analytics/runs", headers=headers, json={"mode": "question", "question": "   "}).status_code == 422
+    bad_extra = client.post("/api/analytics/runs", headers=headers, json={"mode": "full", "role": "admin"})
+    assert bad_extra.status_code == 422
+    assert bad_extra.json()["detail"]["code"] == "VALIDATION_ERROR"
+
+
+def test_analytics_disabled_returns_503(client, monkeypatch):
+    fake_settings = _fake_settings().model_copy(update={"agent_enabled": False})
+    monkeypatch.setattr(analytics_service, "get_settings", lambda: fake_settings)
+    token = signup_and_login(client)
+    response = client.get("/api/analytics/dataset", headers=bearer(token))
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "AGENT_DISABLED"

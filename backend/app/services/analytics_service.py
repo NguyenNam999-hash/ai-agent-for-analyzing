@@ -1,0 +1,535 @@
+"""Analytics run orchestration, persistence and in-process worker."""
+
+from __future__ import annotations
+
+import logging
+import re
+import threading
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
+
+from app.analytics_agent.contracts import DEFAULT_FULL_QUESTION, GOAL_KEYS
+from app.analytics_agent.errors import RunFailure, ToolError
+from app.analytics_agent.harness import AnalyticsHarness, HarnessHooks, HarnessLimits
+from app.analytics_agent.model_gateway import ModelConfig, OpenCodeGoClient
+from app.analytics_agent.sql_executor import SqlExecutor
+from app.core.config import Settings, get_settings
+from app.core.errors import AppError
+from app.db.models import AnalyticsEvidence, AnalyticsRun, User
+from app.db.session import SessionLocal
+
+logger = logging.getLogger("app.analytics")
+_VIETNAMESE_RE = re.compile(r"[ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]", re.IGNORECASE)
+_worker_lock = threading.Lock()
+_worker_semaphore: threading.BoundedSemaphore | None = None
+_active_jobs: set[str] = set()
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _iso(value: datetime | None) -> str | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value.isoformat().replace("+00:00", "Z")
+
+
+def _get_semaphore(settings: Settings) -> threading.BoundedSemaphore:
+    global _worker_semaphore
+    with _worker_lock:
+        if _worker_semaphore is None:
+            _worker_semaphore = threading.BoundedSemaphore(max(1, settings.agent_max_concurrent_runs))
+        return _worker_semaphore
+
+
+def _require_enabled(settings: Settings) -> None:
+    if not settings.agent_enabled:
+        raise AppError(status_code=503, code="AGENT_DISABLED", message="The analytics agent is disabled.")
+
+
+def _ensure_model_and_db(settings: Settings) -> None:
+    if not settings.llm_api_key:
+        raise AppError(status_code=503, code="MODEL_NOT_CONFIGURED", message="The analytics model API key is not configured.")
+    if not settings.agent_database_url:
+        raise AppError(status_code=503, code="ANALYTICS_DB_UNAVAILABLE", message="The analytics database connection is not configured.")
+
+
+def make_executor(settings: Settings) -> SqlExecutor:
+    return SqlExecutor(
+        settings.agent_database_url,
+        statement_timeout_ms=settings.agent_sql_timeout_ms,
+        max_rows=settings.agent_sql_max_rows,
+        max_result_bytes=settings.agent_max_result_bytes,
+    )
+
+
+def make_model_config(settings: Settings) -> ModelConfig:
+    return ModelConfig(
+        provider=settings.llm_provider or "opencode-go",
+        model_id=settings.llm_model,
+        variant=settings.agent_model_variant,
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key or "",
+        max_output_tokens=settings.agent_max_output_tokens_per_call,
+        timeout_seconds=settings.agent_model_timeout_seconds,
+        max_retries=settings.agent_model_max_retries,
+        input_price_per_m=settings.agent_pricing_input_per_m,
+        cache_read_price_per_m=settings.agent_pricing_cache_read_per_m,
+        output_price_per_m=settings.agent_pricing_output_per_m,
+    )
+
+
+def make_limits(settings: Settings) -> HarnessLimits:
+    return HarnessLimits(
+        max_steps=settings.agent_max_steps,
+        max_tool_calls=settings.agent_max_tool_calls,
+        max_repairs=settings.agent_max_repairs,
+        timeout_seconds=settings.agent_run_timeout_seconds,
+        max_input_tokens=settings.agent_max_input_tokens_per_run,
+        max_result_bytes=settings.agent_max_result_bytes,
+        cost_limit_usd=settings.agent_run_cost_limit_usd,
+    )
+
+
+def check_dataset_ready(settings: Settings | None = None) -> dict[str, Any]:
+    settings = settings or get_settings()
+    _require_enabled(settings)
+    _ensure_model_and_db(settings)
+    executor = make_executor(settings)
+    try:
+        rows = executor.query(
+            """
+            SELECT dataset_version, source_sha256, schema_version, clean_sales_rows,
+                   clean_invoice_count, clean_revenue_vnd
+            FROM retail_vn.dataset_metadata
+            WHERE dataset_version = %(version)s
+            """,
+            {"version": settings.agent_dataset_version},
+            internal=True,
+        ).rows
+    except ToolError as exc:
+        raise AppError(
+            status_code=503,
+            code="DATASET_VERSION_MISMATCH" if exc.code != "ANALYTICS_DB_UNAVAILABLE" else exc.code,
+            message="The analytics dataset is not ready or does not match the configured version.",
+        ) from exc
+    if not rows:
+        raise AppError(
+            status_code=503,
+            code="DATASET_VERSION_MISMATCH",
+            message="The analytics dataset version does not match configuration.",
+        )
+    return rows[0]
+
+
+def resolve_language(requested: str, question: str) -> str:
+    if requested in ("en", "vi"):
+        return requested
+    return "vi" if _VIETNAMESE_RE.search(question) else "en"
+
+
+def dataset_payload(settings: Settings | None = None) -> dict[str, Any]:
+    settings = settings or get_settings()
+    _require_enabled(settings)
+    _ensure_model_and_db(settings)
+    meta = check_dataset_ready(settings)
+    return {
+        "dataset_version": meta["dataset_version"],
+        "schema_version": meta["schema_version"],
+        "date_from": "2020-12-01",
+        "date_to": "2022-12-09",
+        "clean_sales_rows": int(meta["clean_sales_rows"]),
+        "clean_invoice_count": int(meta["clean_invoice_count"]),
+        "clean_revenue_vnd": int(meta["clean_revenue_vnd"]),
+        "model": {
+            "provider": settings.llm_provider or "opencode-go",
+            "id": settings.llm_model,
+            "display_name": "DeepSeek V4.1 Flash 1214",
+            "variant": settings.agent_model_variant,
+        },
+        "six_goals": list(GOAL_KEYS),
+    }
+
+
+def create_run(db: Session, user: User, *, mode: str, question: str | None, language: str) -> AnalyticsRun:
+    settings = get_settings()
+    check_dataset_ready(settings)
+    now = _now()
+    active = db.scalar(
+        select(func.count())
+        .select_from(AnalyticsRun)
+        .where(
+            AnalyticsRun.created_by == user.id,
+            AnalyticsRun.status.in_(("queued", "running")),
+        )
+    )
+    if int(active or 0) >= settings.agent_max_active_runs_per_user:
+        raise AppError(
+            status_code=409,
+            code="ACTIVE_RUN_LIMIT",
+            message="You already have an active analytics run.",
+        )
+    recent = db.scalar(
+        select(func.count())
+        .select_from(AnalyticsRun)
+        .where(
+            AnalyticsRun.created_by == user.id,
+            AnalyticsRun.created_at >= now - timedelta(hours=1),
+        )
+    )
+    if int(recent or 0) >= settings.agent_max_runs_per_hour_per_user:
+        raise AppError(
+            status_code=429,
+            code="RUN_RATE_LIMIT",
+            message="Hourly analytics run limit reached. Try again later.",
+        )
+    queue_size = db.scalar(
+        select(func.count())
+        .select_from(AnalyticsRun)
+        .where(AnalyticsRun.status == "queued")
+    )
+    if int(queue_size or 0) >= 20:
+        raise AppError(status_code=429, code="RUN_QUEUE_FULL", message="The analytics queue is full. Try again later.")
+
+    effective_question = (question or "").strip()
+    if mode == "full":
+        effective_question = effective_question or DEFAULT_FULL_QUESTION
+    resolved_language = resolve_language(language, effective_question)
+    run = AnalyticsRun(
+        id=uuid.uuid4(),
+        created_by=user.id,
+        mode=mode,
+        question=effective_question,
+        language=resolved_language,
+        status="queued",
+        dataset_version=settings.agent_dataset_version,
+        model_provider=settings.llm_provider or "opencode-go",
+        model_id=settings.llm_model,
+        model_variant=settings.agent_model_variant,
+        prompt_version=settings.agent_prompt_version,
+        tools_version=settings.agent_tools_version,
+        report_schema_version="1.0",
+        step_count=0,
+        tool_call_count=0,
+        input_tokens=0,
+        cached_input_tokens=0,
+        output_tokens=0,
+        cost_usd=0,
+        created_at=now,
+    )
+    db.add(run)
+    db.commit()
+    db.refresh(run)
+    return run
+
+
+def spawn_worker(run_id: uuid.UUID) -> None:
+    thread = threading.Thread(target=run_job, args=(str(run_id),), daemon=True, name=f"analytics-{run_id}")
+    thread.start()
+
+
+def recover_stale_runs() -> int:
+    """Mark runs left queued/running by a previous process as failed."""
+    with SessionLocal() as db:
+        result = db.execute(
+            update(AnalyticsRun)
+            .where(AnalyticsRun.status.in_(("queued", "running")))
+            .values(
+                status="failed",
+                error_code="WORKER_RESTARTED",
+                error_message="The backend restarted before this run finished.",
+                finished_at=_now(),
+            )
+        )
+        db.commit()
+        return int(result.rowcount or 0)
+
+
+def _run_still_running(run_id: str) -> bool:
+    with SessionLocal() as db:
+        run = db.get(AnalyticsRun, uuid.UUID(run_id))
+        return bool(run and run.status == "running")
+
+
+def _is_cancelled(run_id: str) -> bool:
+    with SessionLocal() as db:
+        run = db.get(AnalyticsRun, uuid.UUID(run_id))
+        return not run or run.status != "running"
+
+
+def _persist_evidence(run_id: str, record: dict[str, Any]) -> None:
+    with SessionLocal() as db:
+        run = db.get(AnalyticsRun, uuid.UUID(run_id))
+        if not run or run.status != "running":
+            return
+        try:
+            evidence_uuid = uuid.UUID(str(record["id"])) if len(str(record["id"])) == 36 else metadata_uuid(str(record["id"]))
+        except Exception:
+            evidence_uuid = metadata_uuid(str(record["id"]))
+        evidence = AnalyticsEvidence(
+            id=evidence_uuid,
+            run_id=uuid.UUID(run_id),
+            seq=int(record["seq"]),
+            tool_name=record["tool_name"],
+            arguments=record.get("arguments") or {},
+            status=record.get("status", "ok"),
+            error_code=record.get("error_code"),
+            sql_hash=record.get("sql_hash"),
+            payload=record.get("payload") or {},
+            row_count=int(record.get("row_count") or 0),
+            truncated=bool(record.get("truncated")),
+            elapsed_ms=int(record.get("elapsed_ms") or 0),
+            created_at=_now(),
+        )
+        db.add(evidence)
+        db.commit()
+
+
+def metadata_uuid(evidence_id: str) -> uuid.UUID:
+    return uuid.uuid5(uuid.NAMESPACE_URL, f"retail-vn-evidence:{evidence_id}")
+
+
+def _update_progress(run_id: str, progress: dict[str, Any]) -> None:
+    with SessionLocal() as db:
+        run = db.get(AnalyticsRun, uuid.UUID(run_id))
+        if not run or run.status != "running":
+            return
+        run.step_count = int(progress["step_count"])
+        run.tool_call_count = int(progress["tool_call_count"])
+        run.input_tokens = int(progress["input_tokens"])
+        run.cached_input_tokens = int(progress["cached_input_tokens"])
+        run.output_tokens = int(progress["output_tokens"])
+        run.cost_usd = float(progress["cost_usd"])
+        db.commit()
+
+
+def run_job(run_id: str) -> None:
+    settings = get_settings()
+    semaphore = _get_semaphore(settings)
+    with _worker_lock:
+        if run_id in _active_jobs:
+            return
+        _active_jobs.add(run_id)
+    try:
+        with semaphore:
+            with SessionLocal() as db:
+                run = db.get(AnalyticsRun, uuid.UUID(run_id))
+                if run is None or run.status != "queued":
+                    return
+                run.status = "running"
+                run.started_at = _now()
+                db.commit()
+                mode = run.mode
+                question = run.question
+                language = run.language
+            executor = make_executor(settings)
+            model_config = make_model_config(settings)
+            harness = AnalyticsHarness(
+                model_client=OpenCodeGoClient(),
+                model_config=model_config,
+                sql_executor=executor,
+                dataset_version=settings.agent_dataset_version,
+                limits=make_limits(settings),
+            )
+            hooks = HarnessHooks(
+                persist_evidence=lambda record: _persist_evidence(run_id, record),
+                update_progress=lambda progress: _update_progress(run_id, progress),
+                is_cancelled=lambda: _is_cancelled(run_id),
+            )
+            try:
+                result = harness.run(
+                    run_id=run_id,
+                    mode=mode,
+                    question=question,
+                    language=language,
+                    hooks=hooks,
+                )
+                with SessionLocal() as db:
+                    run = db.get(AnalyticsRun, uuid.UUID(run_id))
+                    if run is None or run.status != "running":
+                        return
+                    run.status = "completed"
+                    run.report_json = result.report_json
+                    run.rendered_json = result.rendered
+                    run.report_markdown = result.markdown
+                    run.step_count = result.step_count
+                    run.tool_call_count = result.tool_call_count
+                    run.input_tokens = result.input_tokens
+                    run.cached_input_tokens = result.cached_input_tokens
+                    run.output_tokens = result.output_tokens
+                    run.cost_usd = result.cost_usd
+                    run.finished_at = _now()
+                    run.error_code = None
+                    run.error_message = None
+                    db.commit()
+            except RunFailure as failure:
+                with SessionLocal() as db:
+                    run = db.get(AnalyticsRun, uuid.UUID(run_id))
+                    if run is None:
+                        return
+                    if run.status == "cancelled" or failure.code == "CANCELLED":
+                        run.status = "cancelled"
+                    else:
+                        run.status = "failed"
+                        run.error_code = failure.code
+                        run.error_message = failure.message[:1000]
+                    run.finished_at = _now()
+                    db.commit()
+            except Exception:
+                logger.exception("analytics_run_failed", extra={"run_id": run_id})
+                with SessionLocal() as db:
+                    run = db.get(AnalyticsRun, uuid.UUID(run_id))
+                    if run is not None:
+                        if run.status == "cancelled":
+                            run.status = "cancelled"
+                        else:
+                            run.status = "failed"
+                            run.error_code = "INTERNAL_ERROR"
+                            run.error_message = "An unexpected error occurred while running the analysis."
+                        run.finished_at = _now()
+                        db.commit()
+    finally:
+        with _worker_lock:
+            _active_jobs.discard(run_id)
+
+
+def serialize_run_summary(run: AnalyticsRun) -> dict[str, Any]:
+    return {
+        "run_id": str(run.id),
+        "mode": run.mode,
+        "question": run.question,
+        "language": run.language,
+        "status": run.status,
+        "created_by": str(run.created_by),
+        "created_at": _iso(run.created_at),
+        "started_at": _iso(run.started_at),
+        "finished_at": _iso(run.finished_at),
+        "error_code": run.error_code,
+    }
+
+
+def serialize_run_detail(run: AnalyticsRun, evidence_count: int) -> dict[str, Any]:
+    error = None
+    if run.status == "failed":
+        error = {
+            "code": run.error_code or "INTERNAL_ERROR",
+            "message": run.error_message or "The analytics run failed.",
+        }
+    return {
+        **serialize_run_summary(run),
+        "dataset_version": run.dataset_version,
+        "model": {"provider": run.model_provider, "id": run.model_id, "variant": run.model_variant},
+        "prompt_version": run.prompt_version,
+        "tools_version": run.tools_version,
+        "report_schema_version": run.report_schema_version,
+        "usage": {
+            "steps": run.step_count,
+            "tool_calls": run.tool_call_count,
+            "input_tokens": run.input_tokens,
+            "cached_input_tokens": run.cached_input_tokens,
+            "output_tokens": run.output_tokens,
+            "cost_usd": float(run.cost_usd or 0),
+        },
+        "report": run.report_json if run.status == "completed" else None,
+        "rendered": run.rendered_json if run.status == "completed" else None,
+        "evidence_count": evidence_count,
+        "error": error,
+    }
+
+
+def list_runs(
+    db: Session,
+    *,
+    limit: int,
+    offset: int,
+    status: str | None = None,
+) -> tuple[list[AnalyticsRun], int]:
+    base = select(AnalyticsRun)
+    count_base = select(func.count()).select_from(AnalyticsRun)
+    if status:
+        base = base.where(AnalyticsRun.status == status)
+        count_base = count_base.where(AnalyticsRun.status == status)
+    total = int(db.scalar(count_base) or 0)
+    rows = db.scalars(
+        base.order_by(AnalyticsRun.created_at.desc()).limit(limit).offset(offset)
+    ).all()
+    return list(rows), total
+
+
+def get_run(db: Session, run_id: uuid.UUID) -> AnalyticsRun | None:
+    return db.get(AnalyticsRun, run_id)
+
+
+def get_evidence_count(db: Session, run_id: uuid.UUID) -> int:
+    return int(
+        db.scalar(
+            select(func.count()).select_from(AnalyticsEvidence).where(AnalyticsEvidence.run_id == run_id)
+        )
+        or 0
+    )
+
+
+def list_evidence(db: Session, run_id: uuid.UUID) -> list[AnalyticsEvidence]:
+    return list(
+        db.scalars(
+            select(AnalyticsEvidence)
+            .where(AnalyticsEvidence.run_id == run_id)
+            .order_by(AnalyticsEvidence.seq)
+        ).all()
+    )
+
+
+def get_evidence(db: Session, run_id: uuid.UUID, evidence_id: str) -> AnalyticsEvidence | None:
+    evidence_uuid = metadata_uuid(evidence_id)
+    row = db.get(AnalyticsEvidence, evidence_uuid)
+    if row is None or row.run_id != run_id:
+        return None
+    return row
+
+
+def cancel_run(db: Session, run: AnalyticsRun, user: User) -> AnalyticsRun:
+    if run.status not in ("queued", "running"):
+        raise AppError(status_code=409, code="RUN_ALREADY_FINISHED", message="This run has already finished.")
+    if run.created_by != user.id and user.role != "admin":
+        raise AppError(status_code=403, code="FORBIDDEN", message="You do not have permission to perform this action.")
+    run.status = "cancelled"
+    run.finished_at = _now()
+    db.commit()
+    db.refresh(run)
+    return run
+
+
+def serialize_evidence_meta(evidence: AnalyticsEvidence) -> dict[str, Any]:
+    return {
+        "evidence_id": evidence.payload.get("evidence_id") if isinstance(evidence.payload, dict) else None,
+        "seq": evidence.seq,
+        "tool_name": evidence.tool_name,
+        "arguments": evidence.arguments,
+        "status": evidence.status,
+        "error_code": evidence.error_code,
+        "elapsed_ms": evidence.elapsed_ms,
+        "row_count": evidence.row_count,
+        "truncated": evidence.truncated,
+        "created_at": _iso(evidence.created_at),
+    }
+
+
+def serialize_evidence_detail(evidence: AnalyticsEvidence) -> dict[str, Any]:
+    return {
+        **serialize_evidence_meta(evidence),
+        "sql_hash": evidence.sql_hash,
+        "payload": evidence.payload,
+    }
+
+
+def evidence_public_id(evidence: AnalyticsEvidence) -> str:
+    if isinstance(evidence.payload, dict) and evidence.payload.get("evidence_id"):
+        return str(evidence.payload["evidence_id"])
+    return str(evidence.id)

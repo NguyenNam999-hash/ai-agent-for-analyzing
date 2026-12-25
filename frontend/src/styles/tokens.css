@@ -1,0 +1,144 @@
+/* Design tokens. Raw color values live here (or inline in the pre-paint script);
+   every component consumes semantic custom properties so both themes stay consistent. */
+
+:root {
+  color-scheme: light;
+
+  --font-display: 'Bricolage Grotesque Variable', 'Avenir Next', 'Segoe UI', sans-serif;
+  --font-body: 'Instrument Sans Variable', 'Avenir Next', 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --canvas: #f2eee5;
+  --canvas-deep: #e8e1d3;
+  --surface: #fbf9f4;
+  --surface-raised: #fffdf9;
+  --surface-sunken: #eee9de;
+  --surface-hover: #f3eee4;
+  --ink: #17231f;
+  --ink-soft: #38463f;
+  --muted: #5f6c66;
+  --faint: #75817b;
+  --border: #dbd3c3;
+  --border-strong: #bfb5a2;
+
+  --accent: #c6471f;
+  --accent-hover: #a93a17;
+  --accent-soft: #f8e1d5;
+  --accent-ink: #8d2f10;
+  --on-accent: #fffaf4;
+
+  --forest: #123b34;
+  --forest-deep: #0b2a25;
+  --forest-mid: #1b4f45;
+  --cream: #f6f0e2;
+  --cream-muted: #c7d0c7;
+
+  --success: #1c6b4b;
+  --success-soft: #deefe6;
+  --success-border: #b8dcc9;
+  --danger: #a9271c;
+  --danger-soft: #fae5e1;
+  --danger-border: #efc3bc;
+  --warning: #8a5a00;
+  --warning-soft: #faefcc;
+  --warning-border: #ecd795;
+  --info: #1b5d83;
+  --info-soft: #e1eef5;
+  --info-border: #bcd9e8;
+
+  --focus: #1a6fae;
+  --selection: #f4c9b6;
+
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 26px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 1px 2px rgba(23, 35, 31, 0.05), 0 6px 16px -8px rgba(23, 35, 31, 0.1);
+  --shadow-md: 0 2px 4px rgba(23, 35, 31, 0.05), 0 18px 36px -18px rgba(23, 35, 31, 0.22);
+  --shadow-lg: 0 24px 60px -20px rgba(10, 25, 20, 0.35), 0 4px 14px rgba(10, 25, 20, 0.08);
+  --shadow-menu: 0 6px 16px rgba(15, 30, 25, 0.08), 0 24px 48px -18px rgba(15, 30, 25, 0.3);
+
+  --sidebar-width: 268px;
+  --sidebar-collapsed-width: 82px;
+  --header-height: 76px;
+
+  --sidebar-bg: #10362f;
+  --sidebar-bg-deep: #0b2924;
+  --sidebar-ink: #f5efe1;
+  --sidebar-muted: #a8bdb4;
+  --sidebar-border: rgba(245, 239, 225, 0.12);
+  --sidebar-hover: rgba(245, 239, 225, 0.08);
+  --sidebar-active-bg: #f5efe1;
+  --sidebar-active-ink: #10362f;
+  --sidebar-badge-bg: rgba(245, 239, 225, 0.12);
+
+  --showcase-bg: #10362f;
+  --showcase-bg-deep: #0b2924;
+  --showcase-ink: #f9f4e8;
+  --showcase-muted: rgba(246, 240, 226, 0.76);
+  --showcase-line: rgba(246, 240, 226, 0.1);
+  --showcase-accent: #ff9a70;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --canvas: #0c1311;
+  --canvas-deep: #0a100e;
+  --surface: #131d1a;
+  --surface-raised: #182420;
+  --surface-sunken: #0f1815;
+  --surface-hover: #1b2a25;
+  --ink: #f3efe3;
+  --ink-soft: #cbd5cf;
+  --muted: #98a69f;
+  --faint: #7c8b84;
+  --border: #26362f;
+  --border-strong: #3a4e46;
+
+  --accent: #ff7c51;
+  --accent-hover: #ff9470;
+  --accent-soft: #3a2118;
+  --accent-ink: #ffb79c;
+  --on-accent: #26130b;
+
+  --success: #66cda1;
+  --success-soft: #123024;
+  --success-border: #245541;
+  --danger: #ff9385;
+  --danger-soft: #361b18;
+  --danger-border: #5a2b25;
+  --warning: #e8b85a;
+  --warning-soft: #312812;
+  --warning-border: #58471d;
+  --info: #7fc8ef;
+  --info-soft: #112b3a;
+  --info-border: #214c63;
+
+  --focus: #7fc8ef;
+  --selection: #54301f;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 18px -10px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.28), 0 20px 40px -20px rgba(0, 0, 0, 0.65);
+  --shadow-lg: 0 28px 60px -20px rgba(0, 0, 0, 0.7), 0 4px 14px rgba(0, 0, 0, 0.35);
+  --shadow-menu: 0 8px 20px rgba(0, 0, 0, 0.4), 0 24px 48px -18px rgba(0, 0, 0, 0.6);
+
+  --sidebar-bg: #0a201c;
+  --sidebar-bg-deep: #071815;
+  --sidebar-ink: #f3efe3;
+  --sidebar-muted: #8fa79e;
+  --sidebar-border: rgba(243, 239, 227, 0.1);
+  --sidebar-hover: rgba(243, 239, 227, 0.07);
+  --sidebar-active-bg: #f3efe3;
+  --sidebar-active-ink: #0a201c;
+  --sidebar-badge-bg: rgba(243, 239, 227, 0.1);
+
+  --showcase-bg: #0a201c;
+  --showcase-bg-deep: #071815;
+  --showcase-ink: #f4efe2;
+  --showcase-muted: rgba(244, 239, 226, 0.74);
+  --showcase-line: rgba(244, 239, 226, 0.09);
+  --showcase-accent: #ff9a70;
+}

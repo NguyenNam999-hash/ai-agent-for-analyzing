@@ -1,0 +1,305 @@
+{
+  "dataset": "retail_vn_online_retail_ii",
+  "version": "1.0.0",
+  "approach": "C - hybrid: structure-preserving remap with Vietnam metadata",
+  "source": {
+    "file": "online_retail_II.xlsx",
+    "sha256": "0faae41e0f8beb489f8535630f953d4eb3260e8b7f7b8243f8b874115c35f27c",
+    "sheets": {
+      "2009-2010": 525461,
+      "2010-2011": 541910
+    },
+    "raw_rows": 1067371
+  },
+  "canonical": {
+    "rows": 1044848,
+    "cross_sheet_duplicate_rows_removed": 22523
+  },
+  "outputs": {
+    "fact_invoice_lines.csv.gz": {
+      "rows": 1044848,
+      "bytes": 12643336,
+      "sha256": "1933948c472111933291639f9c8cc4be61374ac9a469bce05a2aa1d052ff7cd9"
+    },
+    "dim_products.csv.gz": {
+      "rows": 5131,
+      "bytes": 57466,
+      "sha256": "87a7d57dfc9a69060ae102ee035ff4aace87a98b11de1fb50658f29e947df7f9"
+    },
+    "dim_customers.csv.gz": {
+      "rows": 5942,
+      "bytes": 20250,
+      "sha256": "b59a73768070824fd3fa3619da0fbaa0a7b33d19d35dbd4aa258872a49bcdf77"
+    },
+    "dim_calendar.csv.gz": {
+      "rows": 739,
+      "bytes": 4861,
+      "sha256": "239c752c2f3c6f5678763513a3d825c0fb36b4ff18991f1be389a8f37f0c9b5f"
+    }
+  },
+  "transforms": {
+    "gbp_to_vnd": 30000,
+    "date_shift_days": 4018,
+    "date_shift_weeks": 574,
+    "vietnam_timezone_label": "Asia/Ho_Chi_Minh (stored as naive local timestamp)",
+    "stock_code": "trim + upper",
+    "description": "collapse whitespace; modal description per stock_code",
+    "source_currency": "GBP",
+    "target_currency": "VND",
+    "non_product_codes": [
+      "ADJUST",
+      "ADJUST2",
+      "AMAZONFEE",
+      "B",
+      "BANK CHARGES",
+      "C2",
+      "CRUK",
+      "D",
+      "DOT",
+      "M",
+      "PAD",
+      "PADS",
+      "POST",
+      "S",
+      "TEST001"
+    ],
+    "non_product_code_prefixes": [
+      "GIFT_0001_"
+    ]
+  },
+  "metrics": {
+    "month_share_max_abs_diff_pp": 0.0,
+    "positive_price_min_vnd": 30,
+    "positive_price_max_vnd": 1169100000
+  },
+  "checks": [
+    {
+      "name": "source_sheet_rows",
+      "passed": true,
+      "detail": {
+        "observed": {
+          "2009-2010": 525461,
+          "2010-2011": 541910
+        },
+        "expected": {
+          "2009-2010": 525461,
+          "2010-2011": 541910
+        }
+      }
+    },
+    {
+      "name": "canonical_row_count",
+      "passed": true,
+      "detail": {
+        "observed": 1044848,
+        "expected": 1044848
+      }
+    },
+    {
+      "name": "fact_row_count_matches_canonical",
+      "passed": true,
+      "detail": {
+        "fact_rows": 1044848,
+        "canonical_rows": 1044848
+      }
+    },
+    {
+      "name": "fact_primary_key_and_required_fields",
+      "passed": true,
+      "detail": {
+        "duplicate_line_ids": 0,
+        "duplicate_invoice_line_nos": 0,
+        "invalid_required_fields": 0
+      }
+    },
+    {
+      "name": "fact_amount_and_date_formulas",
+      "passed": true,
+      "detail": {
+        "invalid_line_amount": 0,
+        "invalid_invoice_date": 0
+      }
+    },
+    {
+      "name": "row_level_transform_exact",
+      "passed": true,
+      "detail": {
+        "only_in_processed": 0,
+        "only_in_expected": 0
+      }
+    },
+    {
+      "name": "date_shift_constant",
+      "passed": true,
+      "detail": {
+        "shift_days": 4018,
+        "original_range": [
+          "2009-12-01 07:45:00",
+          "2011-12-09 12:50:00"
+        ],
+        "vietnam_range": [
+          "2020-12-01 07:45:00",
+          "2022-12-09 12:50:00"
+        ]
+      }
+    },
+    {
+      "name": "weekday_hour_distribution",
+      "passed": true,
+      "detail": {
+        "total_absolute_count_difference": 0
+      }
+    },
+    {
+      "name": "month_share_drift_within_tolerance",
+      "passed": true,
+      "detail": {
+        "max_abs_diff_pp": 0.0,
+        "tolerance_pp": 0.5
+      }
+    },
+    {
+      "name": "distinct_invoice_count",
+      "passed": true,
+      "detail": {
+        "raw": 53628,
+        "fact": 53628,
+        "expected": 53628
+      }
+    },
+    {
+      "name": "invoice_size_distribution",
+      "passed": true,
+      "detail": {
+        "mismatched_invoices": 0
+      }
+    },
+    {
+      "name": "quantity_distribution",
+      "passed": true,
+      "detail": {
+        "total_absolute_count_difference": 0
+      }
+    },
+    {
+      "name": "price_level_and_sign_structure",
+      "passed": true,
+      "detail": {
+        "fx_rate_gbp_to_vnd": 30000,
+        "min_unit_price_vnd": -1607830800,
+        "max_unit_price_vnd": 1169100000,
+        "zero_price_lines": 6024,
+        "negative_price_lines": 5
+      }
+    },
+    {
+      "name": "customer_id_null_and_distinct_structure",
+      "passed": true,
+      "detail": {
+        "raw": [
+          5942,
+          235287
+        ],
+        "fact": [
+          5942,
+          235287
+        ],
+        "expected_distinct": 5942
+      }
+    },
+    {
+      "name": "customer_revenue_ranking_structure",
+      "passed": true,
+      "detail": {
+        "mismatched_customers": 0
+      }
+    },
+    {
+      "name": "quality_flag_counts",
+      "passed": true,
+      "detail": {
+        "cancellation": 19165,
+        "return_or_negative_quantity": 22557,
+        "zero_price": 6024,
+        "negative_price": 5,
+        "adjustment_invoice": 6
+      }
+    },
+    {
+      "name": "dimension_keys_and_referential_integrity",
+      "passed": true,
+      "detail": {
+        "products": 5131,
+        "customers": 5942,
+        "calendar_days": 739,
+        "missing_product_fk": 0,
+        "missing_customer_fk": 0,
+        "missing_calendar_fk": 0
+      }
+    },
+    {
+      "name": "top_20_market_basket_pairs",
+      "passed": true,
+      "detail": {
+        "top_5": [
+          {
+            "pair": [
+              "22386",
+              "85099B"
+            ],
+            "invoice_count": 1428
+          },
+          {
+            "pair": [
+              "21931",
+              "85099B"
+            ],
+            "invoice_count": 1328
+          },
+          {
+            "pair": [
+              "21733",
+              "85123A"
+            ],
+            "invoice_count": 1242
+          },
+          {
+            "pair": [
+              "20725",
+              "20727"
+            ],
+            "invoice_count": 1202
+          },
+          {
+            "pair": [
+              "21212",
+              "84991"
+            ],
+            "invoice_count": 1197
+          }
+        ]
+      }
+    },
+    {
+      "name": "calendar_coverage_and_holidays",
+      "passed": true,
+      "detail": {
+        "start": "2020-12-01",
+        "end": "2022-12-09",
+        "vn_public_holiday_days": 18,
+        "tet_period_days": 30,
+        "weekend_days": 210
+      }
+    },
+    {
+      "name": "province_metadata_complete",
+      "passed": true,
+      "detail": {
+        "customers": 5942,
+        "provinces": 20,
+        "blank": 0
+      }
+    }
+  ],
+  "all_checks_passed": true
+}
