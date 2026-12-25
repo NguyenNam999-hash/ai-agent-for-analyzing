@@ -130,6 +130,9 @@ export interface RunSummary {
   started_at: string | null;
   finished_at: string | null;
   error_code: string | null;
+  duration_seconds: number | null;
+  total_tokens: number | null;
+  cost_usd: number | null;
 }
 
 export interface RunDetail extends RunSummary {

@@ -154,6 +154,9 @@ export function ReportDetailPage() {
                 <Button variant="secondary" size="sm" loading={exporting} onClick={() => void handleExport()}>
                   Export Markdown
                 </Button>
+                <Button variant="secondary" size="sm" onClick={() => window.print()}>
+                  Export PDF
+                </Button>
               </div>
               <ReportView rendered={run.rendered} onEvidence={setEvidenceId} />
             </>

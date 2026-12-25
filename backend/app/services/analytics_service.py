@@ -6,7 +6,7 @@ import logging
 import re
 import threading
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import func, select, update
@@ -27,6 +27,7 @@ _VIETNAMESE_RE = re.compile(r"[ăâđêôơưàảãáạằẳẵắặầẩ�
 _worker_lock = threading.Lock()
 _worker_semaphore: threading.BoundedSemaphore | None = None
 _active_jobs: set[str] = set()
+_METRIC_FILTER_RE = re.compile(r"^\s*(>=|<=|=|>|<)\s*(\d+(?:\.\d+)?)\s*$")
 
 
 def _now() -> datetime:
@@ -400,6 +401,22 @@ def run_job(run_id: str) -> None:
             _active_jobs.discard(run_id)
 
 
+def _duration_seconds(started_at: datetime | None, finished_at: datetime | None) -> int | None:
+    if started_at is None or finished_at is None:
+        return None
+    if started_at.tzinfo is None:
+        started_at = started_at.replace(tzinfo=UTC)
+    if finished_at.tzinfo is None:
+        finished_at = finished_at.replace(tzinfo=UTC)
+    return max(0, int(round((finished_at - started_at).total_seconds())))
+
+
+def _total_tokens(run: AnalyticsRun) -> int | None:
+    if run.input_tokens is None and run.output_tokens is None:
+        return None
+    return int(run.input_tokens or 0) + int(run.output_tokens or 0)
+
+
 def serialize_run_summary(run: AnalyticsRun) -> dict[str, Any]:
     return {
         "run_id": str(run.id),
@@ -412,6 +429,9 @@ def serialize_run_summary(run: AnalyticsRun) -> dict[str, Any]:
         "started_at": _iso(run.started_at),
         "finished_at": _iso(run.finished_at),
         "error_code": run.error_code,
+        "duration_seconds": _duration_seconds(run.started_at, run.finished_at),
+        "total_tokens": _total_tokens(run),
+        "cost_usd": float(run.cost_usd) if run.cost_usd is not None else None,
     }
 
 
@@ -444,23 +464,85 @@ def serialize_run_detail(run: AnalyticsRun, evidence_count: int) -> dict[str, An
     }
 
 
+def _parse_metric_filter(raw: str | None, field: str) -> tuple[str, float] | None:
+    if raw is None or not raw.strip():
+        return None
+    match = _METRIC_FILTER_RE.match(raw)
+    if not match:
+        raise AppError(
+            status_code=422,
+            code="INVALID_FILTER",
+            message=f"Invalid {field} filter. Use >, >=, <, <=, or = with a non-negative number.",
+        )
+    return match.group(1), float(match.group(2))
+
+
+def _matches_metric_filter(value: float | None, metric_filter: tuple[str, float] | None) -> bool:
+    if metric_filter is None:
+        return True
+    if value is None:
+        return False
+    operator, target = metric_filter
+    if operator == ">":
+        return value > target
+    if operator == ">=":
+        return value >= target
+    if operator == "<":
+        return value < target
+    if operator == "<=":
+        return value <= target
+    return abs(value - target) < 1e-9
+
+
 def list_runs(
     db: Session,
     *,
     limit: int,
     offset: int,
     status: str | None = None,
+    created_date: date | None = None,
+    duration: str | None = None,
+    tokens: str | None = None,
+    cost: str | None = None,
 ) -> tuple[list[AnalyticsRun], int]:
+    duration_filter = _parse_metric_filter(duration, "run time")
+    tokens_filter = _parse_metric_filter(tokens, "tokens")
+    cost_filter = _parse_metric_filter(cost, "cost")
+
+    conditions = []
+    if status:
+        conditions.append(AnalyticsRun.status == status)
+    if created_date is not None:
+        start = datetime.combine(created_date, time.min, tzinfo=UTC)
+        conditions.append(AnalyticsRun.created_at >= start)
+        conditions.append(AnalyticsRun.created_at < start + timedelta(days=1))
+
     base = select(AnalyticsRun)
     count_base = select(func.count()).select_from(AnalyticsRun)
-    if status:
-        base = base.where(AnalyticsRun.status == status)
-        count_base = count_base.where(AnalyticsRun.status == status)
-    total = int(db.scalar(count_base) or 0)
-    rows = db.scalars(
-        base.order_by(AnalyticsRun.created_at.desc()).limit(limit).offset(offset)
-    ).all()
-    return list(rows), total
+    for condition in conditions:
+        base = base.where(condition)
+        count_base = count_base.where(condition)
+
+    if duration_filter is None and tokens_filter is None and cost_filter is None:
+        total = int(db.scalar(count_base) or 0)
+        rows = db.scalars(
+            base.order_by(AnalyticsRun.created_at.desc()).limit(limit).offset(offset)
+        ).all()
+        return list(rows), total
+
+    rows = list(db.scalars(base.order_by(AnalyticsRun.created_at.desc())).all())
+    filtered = [
+        run
+        for run in rows
+        if _matches_metric_filter(_duration_seconds(run.started_at, run.finished_at), duration_filter)
+        and _matches_metric_filter(_total_tokens(run), tokens_filter)
+        and _matches_metric_filter(
+            float(run.cost_usd) if run.cost_usd is not None else None,
+            cost_filter,
+        )
+    ]
+    total = len(filtered)
+    return filtered[offset : offset + limit], total
 
 
 def get_run(db: Session, run_id: uuid.UUID) -> AnalyticsRun | None:

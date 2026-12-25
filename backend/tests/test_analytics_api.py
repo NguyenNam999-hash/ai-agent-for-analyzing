@@ -1,5 +1,6 @@
 from app.core.config import get_settings
 from app.services import analytics_service
+from app.db.models import AnalyticsRun
 from tests.helpers import bearer, signup_and_login
 
 
@@ -68,7 +69,29 @@ def test_dataset_and_full_run_lifecycle(client, monkeypatch):
     listed = client.get("/api/analytics/runs", headers=headers)
     assert listed.status_code == 200
     assert listed.json()["total"] == 1
-    assert listed.json()["items"][0]["run_id"] == run_id
+    summary = listed.json()["items"][0]
+    assert summary["run_id"] == run_id
+    assert summary["duration_seconds"] is None
+    assert summary["total_tokens"] == 0
+    assert summary["cost_usd"] == 0
+
+    filtered = client.get("/api/analytics/runs", params={"tokens": ">=0"}, headers=headers)
+    assert filtered.status_code == 200
+    assert filtered.json()["total"] == 1
+    filtered = client.get("/api/analytics/runs", params={"duration": ">=0"}, headers=headers)
+    assert filtered.json()["total"] == 0
+    filtered = client.get("/api/analytics/runs", params={"cost": "=0"}, headers=headers)
+    assert filtered.json()["total"] == 1
+    from datetime import UTC, datetime
+
+    today = datetime.now(UTC).date().isoformat()
+    filtered = client.get("/api/analytics/runs", params={"created_date": today}, headers=headers)
+    assert filtered.json()["total"] == 1
+    filtered = client.get("/api/analytics/runs", params={"created_date": "1999-01-01"}, headers=headers)
+    assert filtered.json()["total"] == 0
+    bad_filter = client.get("/api/analytics/runs", params={"tokens": "abc"}, headers=headers)
+    assert bad_filter.status_code == 422
+    assert bad_filter.json()["detail"]["code"] == "INVALID_FILTER"
 
     detail = client.get(f"/api/analytics/runs/{run_id}", headers=headers)
     assert detail.status_code == 200
@@ -100,6 +123,46 @@ def test_run_validation_and_question_mode_requirements(client, monkeypatch):
     bad_extra = client.post("/api/analytics/runs", headers=headers, json={"mode": "full", "role": "admin"})
     assert bad_extra.status_code == 422
     assert bad_extra.json()["detail"]["code"] == "VALIDATION_ERROR"
+
+
+def test_run_summary_handles_missing_metrics():
+    from datetime import UTC, datetime
+
+    base = {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "created_by": "00000000-0000-0000-0000-000000000002",
+        "mode": "question",
+        "question": "Old report",
+        "language": "en",
+        "status": "completed",
+        "created_at": datetime(2026, 1, 1, tzinfo=UTC),
+        "started_at": None,
+        "finished_at": None,
+        "error_code": None,
+        "input_tokens": None,
+        "output_tokens": None,
+        "cost_usd": None,
+    }
+    old_summary = analytics_service.serialize_run_summary(AnalyticsRun(**base))
+    assert old_summary["duration_seconds"] is None
+    assert old_summary["total_tokens"] is None
+    assert old_summary["cost_usd"] is None
+
+    priced_summary = analytics_service.serialize_run_summary(
+        AnalyticsRun(
+            **{
+                **base,
+                "started_at": datetime(2026, 1, 1, 0, 0, 0, tzinfo=UTC),
+                "finished_at": datetime(2026, 1, 1, 0, 1, 30, tzinfo=UTC),
+                "input_tokens": 1200,
+                "output_tokens": 300,
+                "cost_usd": 0.0042,
+            }
+        )
+    )
+    assert priced_summary["duration_seconds"] == 90
+    assert priced_summary["total_tokens"] == 1500
+    assert priced_summary["cost_usd"] == 0.0042
 
 
 def test_analytics_disabled_returns_503(client, monkeypatch):

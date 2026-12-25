@@ -40,6 +40,30 @@ export interface AddUserOptions {
   role?: Role;
 }
 
+function matchesMetricFilter(value: number | null, raw: string | null): boolean {
+  if (!raw || !raw.trim()) return true;
+  if (value == null) return false;
+  const match = raw.match(/^\s*(>=|<=|=|>|<)\s*(\d+(?:\.\d+)?)\s*$/);
+  if (!match) return false;
+  const target = Number(match[2]);
+  switch (match[1]) {
+    case '>':
+      return value > target;
+    case '>=':
+      return value >= target;
+    case '<':
+      return value < target;
+    case '<=':
+      return value <= target;
+    default:
+      return Math.abs(value - target) < 1e-9;
+  }
+}
+
+function isValidMetricFilter(raw: string | null): boolean {
+  return !raw || !raw.trim() || /^\s*(>=|<=|=|>|<)\s*(\d+(?:\.\d+)?)\s*$/.test(raw);
+}
+
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -103,6 +127,9 @@ export class FakeBackend {
     run.rendered = this.buildFakeRendered();
     run.report = { schema_version: '1.0' };
     run.usage = { steps: 3, tool_calls: 7, input_tokens: 42000, cached_input_tokens: 20000, output_tokens: 5200, cost_usd: 0.0112 };
+    run.duration_seconds = 60;
+    run.total_tokens = 47200;
+    run.cost_usd = 0.0112;
   }
 
   private buildFakeRendered(): RenderedReport {
@@ -158,6 +185,7 @@ export class FakeBackend {
     method: string,
     headers: Headers,
     body?: Record<string, unknown>,
+    searchParams?: URLSearchParams,
   ): Response | null {
     if (!path.startsWith('/api/analytics')) return null;
     const user = this.currentUser(headers);
@@ -168,22 +196,47 @@ export class FakeBackend {
       return json(200, this.analyticsDataset);
     }
     if (path === '/api/analytics/runs' && method === 'GET') {
+      const summaries = [...this.analyticsRuns.values()].map((run) => ({
+        run_id: run.run_id,
+        mode: run.mode,
+        question: run.question,
+        language: run.language,
+        status: run.status,
+        created_by: run.created_by,
+        created_at: run.created_at,
+        started_at: run.started_at,
+        finished_at: run.finished_at,
+        error_code: run.error_code,
+        duration_seconds:
+          run.started_at && run.finished_at
+            ? Math.max(0, Math.round((Date.parse(run.finished_at) - Date.parse(run.started_at)) / 1000))
+            : null,
+        total_tokens: run.usage.input_tokens + run.usage.output_tokens,
+        cost_usd: run.usage.cost_usd,
+      }));
+      const status = searchParams?.get('status') ?? '';
+      const createdDate = searchParams?.get('created_date') ?? '';
+      const duration = searchParams?.get('duration') ?? null;
+      const tokens = searchParams?.get('tokens') ?? null;
+      const cost = searchParams?.get('cost') ?? null;
+      if (!isValidMetricFilter(duration) || !isValidMetricFilter(tokens) || !isValidMetricFilter(cost)) {
+        return error(422, 'INVALID_FILTER', 'Invalid metric filter.');
+      }
+      const filtered = summaries.filter(
+        (item) =>
+          (!status || item.status === status) &&
+          (!createdDate || item.created_at.slice(0, 10) === createdDate) &&
+          matchesMetricFilter(item.duration_seconds, duration) &&
+          matchesMetricFilter(item.total_tokens, tokens) &&
+          matchesMetricFilter(item.cost_usd, cost),
+      );
+      const limit = Number(searchParams?.get('limit') ?? 20);
+      const offset = Number(searchParams?.get('offset') ?? 0);
       return json(200, {
-        items: [...this.analyticsRuns.values()].map((run) => ({
-          run_id: run.run_id,
-          mode: run.mode,
-          question: run.question,
-          language: run.language,
-          status: run.status,
-          created_by: run.created_by,
-          created_at: run.created_at,
-          started_at: run.started_at,
-          finished_at: run.finished_at,
-          error_code: run.error_code,
-        })),
-        total: this.analyticsRuns.size,
-        limit: 20,
-        offset: 0,
+        items: filtered.slice(offset, offset + limit),
+        total: filtered.length,
+        limit,
+        offset,
       });
     }
     if (path === '/api/analytics/runs' && method === 'POST') {
@@ -201,6 +254,9 @@ export class FakeBackend {
         started_at: now,
         finished_at: null,
         error_code: null,
+        duration_seconds: null,
+        total_tokens: 110,
+        cost_usd: 0.0001,
         dataset_version: 'retail_vn_online_retail_ii@1.0.0',
         model: { provider: 'opencode-go', id: 'deepseek-v4.1-flash', variant: 'low' },
         prompt_version: 'prompt-v1',
@@ -288,7 +344,7 @@ export class FakeBackend {
       body,
     });
 
-    return this.route(path, method, headers, body);
+    return this.route(path, method, headers, body, url.searchParams);
   };
 
   addUser({ email, username, password = 'StrongPassword123!', role = 'manager' }: AddUserOptions): FakeUser {
@@ -368,7 +424,13 @@ export class FakeBackend {
     });
   }
 
-  private route(path: string, method: string, headers: Headers, body?: Record<string, unknown>): Response | Promise<Response> {
+  private route(
+    path: string,
+    method: string,
+    headers: Headers,
+    body?: Record<string, unknown>,
+    searchParams?: URLSearchParams,
+  ): Response | Promise<Response> {
     if (path === '/api/auth/signup' && method === 'POST') {
       const email = String(body?.email ?? '').toLowerCase();
       const username = String(body?.username ?? '').toLowerCase();
@@ -448,7 +510,7 @@ export class FakeBackend {
       return new Response(null, { status: 204 });
     }
 
-    const analyticsResponse = this.handleAnalytics(path, method, headers, body);
+    const analyticsResponse = this.handleAnalytics(path, method, headers, body, searchParams);
     if (analyticsResponse) return analyticsResponse;
 
     return error(404, 'NOT_FOUND', 'The requested resource was not found.');

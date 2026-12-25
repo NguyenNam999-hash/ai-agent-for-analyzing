@@ -2,7 +2,7 @@ import { ChartColumn, Send } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { analyticsApi } from '../api/client';
 import { ApiError } from '../api/http';
-import type { AnalyticsDataset, RunDetail } from '../api/types';
+import type { AnalyticsDataset, GoalKey, RunDetail } from '../api/types';
 import { EvidenceDrawer } from '../components/analytics/EvidenceDrawer';
 import { ReportView } from '../components/analytics/ReportView';
 import { RunStatusPill } from '../components/analytics/StatusPill';
@@ -11,6 +11,7 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Spinner } from '../components/ui/Spinner';
+import { formatCount, formatElapsed, formatUsd } from '../utils/format';
 
 function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -26,6 +27,45 @@ function isActive(status: string): boolean {
   return status === 'queued' || status === 'running';
 }
 
+const SINGLE_GOAL_RUNS: Array<{ key: GoalKey; label: string; question: string }> = [
+  {
+    key: 'product_preferences',
+    label: 'Product Preferences',
+    question:
+      'Run only the product_preferences goal for the retail_vn benchmark using the product_preferences tool. Mark unrelated goals as not_requested.',
+  },
+  {
+    key: 'seasonal_behavior',
+    label: 'Seasonal Behavior',
+    question:
+      'Run only the seasonal_behavior goal for the retail_vn benchmark using the seasonal_profile tool. Mark unrelated goals as not_requested.',
+  },
+  {
+    key: 'customer_segmentation',
+    label: 'Customer Segmentation',
+    question:
+      'Run only the customer_segmentation goal for the retail_vn benchmark using the customer_segments tool. Mark unrelated goals as not_requested.',
+  },
+  {
+    key: 'purchase_trends',
+    label: 'Purchase Trends',
+    question:
+      'Run only the purchase_trends goal for the retail_vn benchmark using the purchase_trends tool. Mark unrelated goals as not_requested.',
+  },
+  {
+    key: 'anomaly_detection',
+    label: 'Anomaly Detection',
+    question:
+      'Run only the anomaly_detection goal for the retail_vn benchmark using the detect_anomalies tool. Mark unrelated goals as not_requested.',
+  },
+  {
+    key: 'market_basket',
+    label: 'Market Basket Analysis',
+    question:
+      'Run only the market_basket goal for the retail_vn benchmark using the market_basket tool. Mark unrelated goals as not_requested.',
+  },
+];
+
 export function AnalyticsPage() {
   const [dataset, setDataset] = useState<AnalyticsDataset | null>(null);
   const [datasetError, setDatasetError] = useState<string | null>(null);
@@ -34,9 +74,11 @@ export function AnalyticsPage() {
   const [run, setRun] = useState<RunDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [startingGoal, setStartingGoal] = useState<GoalKey | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [evidenceId, setEvidenceId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const timerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
 
@@ -60,6 +102,12 @@ export function AnalyticsPage() {
     };
   }, [stopPolling]);
 
+  useEffect(() => {
+    if (run?.status !== 'running') return;
+    const interval = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [run?.run_id, run?.status]);
+
   const pollRun = useCallback(
     (runId: string) => {
       stopPolling();
@@ -69,6 +117,7 @@ export function AnalyticsPage() {
           .then((detail) => {
             if (!mountedRef.current) return;
             setRun(detail);
+            if (detail.status === 'running') setNowMs(Date.now());
             if (isActive(detail.status)) {
               timerRef.current = window.setTimeout(tick, 1500);
             }
@@ -88,6 +137,7 @@ export function AnalyticsPage() {
       setError(null);
       setEvidenceId(null);
       setStarting(true);
+      setNowMs(Date.now());
       stopPolling();
       try {
         const created = await analyticsApi.createRun({ ...payload, language: 'auto' });
@@ -104,15 +154,32 @@ export function AnalyticsPage() {
   );
 
   const active = Boolean(run && isActive(run.status));
+  const runGoal =
+    run?.mode === 'question'
+      ? (SINGLE_GOAL_RUNS.find((goal) => goal.question === run.question) ?? null)
+      : null;
+  const runningGoalKey = active ? (runGoal?.key ?? null) : null;
+  const runningElapsedSeconds =
+    run?.status === 'running' ? (nowMs - Date.parse(run.started_at ?? run.created_at)) / 1000 : 0;
+  const runningTokens = run ? run.usage.input_tokens + run.usage.output_tokens : 0;
 
   const handleFull = () => {
+    setStartingGoal(null);
     void startRun({ mode: 'full' });
   };
 
   const handleAsk = () => {
     const trimmed = question.trim();
     if (!trimmed) return;
+    setStartingGoal(null);
     void startRun({ mode: 'question', question: trimmed });
+  };
+
+  const handleGoal = (goal: (typeof SINGLE_GOAL_RUNS)[number]) => {
+    setStartingGoal(goal.key);
+    void startRun({ mode: 'question', question: goal.question }).finally(() => {
+      if (mountedRef.current) setStartingGoal(null);
+    });
   };
 
   const handleCancel = async () => {
@@ -222,6 +289,26 @@ export function AnalyticsPage() {
             Run full 6-goal analysis
           </Button>
         </div>
+        <div className="run-console__goals">
+          <span id="single-goal-label" className="field__label">
+            Or run a single goal
+          </span>
+          <div className="goal-run-grid" role="group" aria-labelledby="single-goal-label">
+            {SINGLE_GOAL_RUNS.map((goal) => (
+              <Button
+                key={goal.key}
+                variant="secondary"
+                size="sm"
+                fullWidth
+                loading={startingGoal === goal.key || runningGoalKey === goal.key}
+                disabled={active || starting || loadingDataset || Boolean(datasetError) || !dataset}
+                onClick={() => handleGoal(goal)}
+              >
+                {goal.label}
+              </Button>
+            ))}
+          </div>
+        </div>
         <div className="run-console__ask">
           <label htmlFor="analytics-question" className="field__label">
             Or ask a focused question
@@ -261,11 +348,30 @@ export function AnalyticsPage() {
         <Card className="run-panel" padding="lg">
           <div className="run-panel__header">
             <div>
-              <p className="eyebrow">{run.mode === 'full' ? 'Full six-goal run' : 'Question run'}</p>
+              <p className="eyebrow">
+                {run.mode === 'full'
+                  ? 'Full six-goal run'
+                  : runGoal
+                    ? `Goal run · ${runGoal.label}`
+                    : 'Question run'}
+              </p>
               <h2>{run.question}</h2>
             </div>
             <div className="run-panel__status" aria-live="polite">
               <RunStatusPill status={run.status} />
+              {run.status === 'running' ? (
+                <>
+                  <span className="run-panel__stat" title="Running time">
+                    {formatElapsed(runningElapsedSeconds)}
+                  </span>
+                  <span className="run-panel__stat" title="Tokens used">
+                    {formatCount(runningTokens)} tokens
+                  </span>
+                  <span className="run-panel__stat" title="Estimated cost">
+                    {formatUsd(run.usage.cost_usd)}
+                  </span>
+                </>
+              ) : null}
               {isActive(run.status) ? <Spinner size={18} /> : null}
             </div>
           </div>
@@ -281,9 +387,15 @@ export function AnalyticsPage() {
           {isActive(run.status) ? (
             <div className="run-panel__active">
               <p>
-                {run.status === 'queued'
-                  ? 'Waiting for an analysis slot…'
-                  : 'The agent is inspecting the dataset, running tools and validating its report. You can leave and reopen this run from Reports.'}
+                {run.status === 'queued' ? (
+                  'Waiting for an analysis slot…'
+                ) : (
+                  <>
+                    <strong>Running step {Math.max(1, run.usage.steps)}</strong> · The agent is inspecting the
+                    dataset, running tools and validating its report. You can leave and reopen this run from
+                    Reports.
+                  </>
+                )}
               </p>
               <Button variant="secondary" size="sm" loading={cancelling} onClick={() => void handleCancel()}>
                 Cancel run

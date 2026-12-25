@@ -73,9 +73,18 @@ export const analyticsApi = {
       body: JSON.stringify(payload),
     });
   },
-  listRuns(limit = 20, offset = 0, status?: string): Promise<RunList> {
+  listRuns(
+    limit = 20,
+    offset = 0,
+    status?: string,
+    filters: { createdDate?: string; duration?: string; tokens?: string; cost?: string } = {},
+  ): Promise<RunList> {
     const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
     if (status) params.set('status', status);
+    if (filters.createdDate) params.set('created_date', filters.createdDate);
+    if (filters.duration) params.set('duration', filters.duration);
+    if (filters.tokens) params.set('tokens', filters.tokens);
+    if (filters.cost) params.set('cost', filters.cost);
     return apiRequest<RunList>(`/api/analytics/runs?${params.toString()}`);
   },
   getRun(runId: string): Promise<RunDetail> {

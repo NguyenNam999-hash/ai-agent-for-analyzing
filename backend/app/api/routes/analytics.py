@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response, status
@@ -58,10 +59,23 @@ def list_runs(
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
     status: Literal["queued", "running", "completed", "failed", "cancelled"] | None = Query(default=None),
+    created_date: date | None = Query(default=None),
+    duration: str | None = Query(default=None, max_length=40),
+    tokens: str | None = Query(default=None, max_length=40),
+    cost: str | None = Query(default=None, max_length=40),
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("analytics:read")),
 ) -> dict:
-    rows, total = analytics_service.list_runs(db, limit=limit, offset=offset, status=status)
+    rows, total = analytics_service.list_runs(
+        db,
+        limit=limit,
+        offset=offset,
+        status=status,
+        created_date=created_date,
+        duration=duration,
+        tokens=tokens,
+        cost=cost,
+    )
     return {
         "items": [analytics_service.serialize_run_summary(run) for run in rows],
         "total": total,

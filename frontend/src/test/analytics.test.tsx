@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeBackend } from './fakeBackend';
 import { renderApp } from './renderApp';
 
@@ -56,8 +56,18 @@ describe('Analytics workspace', () => {
     await user.click(screen.getByRole('link', { name: /^Reports/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Reports' })).toBeInTheDocument();
     expect(await screen.findByText(/Analyze purchasing behavior/i)).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Run time' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Tokens' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Cost' })).toBeInTheDocument();
+    expect(screen.getByText('1m 0s')).toBeInTheDocument();
+    expect(screen.getByText('47,200')).toBeInTheDocument();
+    expect(screen.getByText('$0.0112')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: /Analyze purchasing behavior/i }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Six-goal analysis report' })).toBeInTheDocument();
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+    await user.click(screen.getByRole('button', { name: 'Export PDF' }));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    printSpy.mockRestore();
 
     const createCalls = backend.requestsTo('/api/analytics/runs', 'POST');
     expect(createCalls).toHaveLength(1);
@@ -82,6 +92,103 @@ describe('Analytics workspace', () => {
 
     await user.click(screen.getByRole('button', { name: 'Cancel run' }));
     expect(await screen.findByText('Run cancelled')).toBeInTheDocument();
+  });
+
+  it('renders six single-goal buttons and starts a question run for the clicked goal', async () => {
+    const backend = setup();
+    const user = userEvent.setup();
+    renderApp(backend, '/analytics');
+    await screen.findByText('retail_vn_online_retail_ii@1.0.0');
+
+    for (const label of [
+      'Product Preferences',
+      'Seasonal Behavior',
+      'Customer Segmentation',
+      'Purchase Trends',
+      'Anomaly Detection',
+      'Market Basket Analysis',
+    ]) {
+      expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Market Basket Analysis' }));
+    await waitFor(() => expect(backend.requestsTo('/api/analytics/runs', 'POST')).toHaveLength(1));
+    const post = backend.requestsTo('/api/analytics/runs', 'POST')[0];
+    expect(post.body).toMatchObject({ mode: 'question', language: 'auto' });
+    expect(post.body?.question).toContain('market_basket');
+    expect(post.body?.question).toContain('Mark unrelated goals as not_requested');
+  });
+
+  it('shows the running step and active goal button while a single-goal run is in progress', async () => {
+    const backend = setup('running');
+    const user = userEvent.setup();
+    renderApp(backend, '/analytics');
+    await screen.findByText('retail_vn_online_retail_ii@1.0.0');
+
+    const basketButton = screen.getByRole('button', { name: 'Market Basket Analysis' });
+    await user.click(basketButton);
+
+    expect(await screen.findByText(/Running step 1/)).toBeInTheDocument();
+    expect(await screen.findByText('Goal run · Market Basket Analysis')).toBeInTheDocument();
+    expect(screen.getByTitle('Running time')).toHaveTextContent(/\d/);
+    expect(screen.getByTitle('Tokens used')).toHaveTextContent('110 tokens');
+    expect(screen.getByTitle('Estimated cost')).toHaveTextContent('$0.0001');
+    await waitFor(() => expect(basketButton).toHaveAttribute('aria-busy', 'true'));
+    expect(basketButton).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel run' }));
+    expect(await screen.findByText('Run cancelled')).toBeInTheDocument();
+  });
+
+  it('filters report history by created date and metric expressions without a New analysis button', async () => {
+    const backend = setup();
+    const user = userEvent.setup();
+    renderApp(backend, '/analytics');
+    await screen.findByText('retail_vn_online_retail_ii@1.0.0');
+    await user.click(screen.getByRole('button', { name: 'Run full 6-goal analysis' }));
+    await screen.findByRole('heading', { name: 'Product Preferences' });
+
+    await user.click(screen.getByRole('link', { name: /^Reports/ }));
+    await screen.findByText(/Analyze purchasing behavior/i);
+    expect(screen.queryByRole('link', { name: 'New analysis' })).not.toBeInTheDocument();
+
+    const dateInput = screen.getByLabelText('Created date');
+    fireEvent.change(dateInput, { target: { value: '2026-12-25' } });
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText(/Analyze purchasing behavior/i)).toBeInTheDocument();
+
+    fireEvent.change(dateInput, { target: { value: '2026-12-24' } });
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByRole('heading', { name: 'No matching reports' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(await screen.findByText(/Analyze purchasing behavior/i)).toBeInTheDocument();
+
+    const runTimeInput = screen.getByLabelText('Run time (s)');
+    const tokensInput = screen.getByLabelText('Tokens');
+    const costInput = screen.getByLabelText('Cost ($)');
+    expect(runTimeInput).toHaveAttribute('type', 'number');
+    expect(tokensInput).toHaveAttribute('type', 'number');
+    expect(costInput).toHaveAttribute('type', 'number');
+    await user.selectOptions(screen.getByLabelText('Run time operator'), '=');
+    await user.type(runTimeInput, '60');
+    await user.selectOptions(screen.getByLabelText('Tokens operator'), '>=');
+    await user.type(tokensInput, '47200');
+    await user.selectOptions(screen.getByLabelText('Cost operator'), '<=');
+    await user.type(costInput, '0.0112');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText(/Analyze purchasing behavior/i)).toBeInTheDocument();
+
+    await user.clear(runTimeInput);
+    await user.type(runTimeInput, '60');
+    await user.selectOptions(screen.getByLabelText('Run time operator'), '>');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByRole('heading', { name: 'No matching reports' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByLabelText('Run time operator')).toHaveValue('=');
+    expect(screen.getByLabelText('Run time (s)')).toHaveValue(null);
+    expect(await screen.findByText(/Analyze purchasing behavior/i)).toBeInTheDocument();
   });
 
   it('disables the question button when the input is empty', async () => {
