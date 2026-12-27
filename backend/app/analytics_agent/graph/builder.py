@@ -21,7 +21,7 @@ from .nodes import (
     make_report_generator_node,
     make_validator_node,
 )
-from .routing import ROUTERS
+from .routing import routers_with_limits
 from .state import GraphState
 
 ORCHESTRATOR_LEGACY = "legacy_loop"
@@ -76,7 +76,8 @@ def build_graph(
         builder.add_node(name, node)
 
     builder.add_edge(START, "input_guard")
-    for source, router in ROUTERS.items():
+    routers = routers_with_limits(getattr(deps.runtime.hooks, "limits", None))
+    for source, router in routers.items():
         allowed_targets = ROUTE_ALLOWLIST.get(source, frozenset())
         mapping = {
             target: target

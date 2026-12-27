@@ -89,6 +89,7 @@ export function AnalyticsPage() {
   const [question, setQuestion] = useState('');
   const [run, setRun] = useState<RunDetail | null>(null);
   const [events, setEvents] = useState<RunEvent[]>([]);
+  const [eventTotal, setEventTotal] = useState(0);
   const [eventsError, setEventsError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -153,6 +154,7 @@ export function AnalyticsPage() {
               .then((data) => {
                 if (!mountedRef.current) return;
                 setEvents(data.items);
+                setEventTotal(data.total);
                 setEventsError(null);
               })
               .catch(() => {
@@ -178,6 +180,7 @@ export function AnalyticsPage() {
       setError(null);
       setEvidenceId(null);
       setEvents([]);
+      setEventTotal(0);
       setEventsError(null);
       setStarting(true);
       setNowMs(Date.now());
@@ -469,7 +472,7 @@ export function AnalyticsPage() {
               currentAgent={run.current_agent}
               status={run.status}
               evidenceCount={run.evidence_count}
-              eventCount={events.length}
+              eventCount={eventTotal}
             />
           ) : null}
 

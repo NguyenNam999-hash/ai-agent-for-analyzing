@@ -265,7 +265,7 @@ def test_dataset_architecture_v2_run_fields_quality_and_sanitized_events(client,
     assert queued_body["usage"]["model_calls"] == 0
     assert queued_body["usage"]["repairs"] == 0
     assert queued_body["usage"]["followups"] == 0
-    assert queued_body["trace_id"] is None
+    assert "trace_id" not in queued_body
 
     with SessionLocal() as db:
         run = analytics_service.get_run(db, __import__("uuid").UUID(run_id))
@@ -355,22 +355,39 @@ def test_dataset_architecture_v2_run_fields_quality_and_sanitized_events(client,
     assert body["usage"]["model_calls"] == 5
     assert body["usage"]["repairs"] == 1
     assert body["usage"]["followups"] == 1
-    assert body["trace_id"] == "trace-abc"
+    assert "trace_id" not in body
 
-    evidence_meta = client.get(f"/api/analytics/runs/{run_id}/evidence", headers=headers)
+    with SessionLocal() as db:
+        user = db.query(User).first()
+        assert user is not None
+        from app.core.permissions import Role
+
+        user.role = Role.ADMIN
+        db.commit()
+    admin_login = client.post(
+        "/api/auth/login",
+        json={"email": "user@example.com", "password": "StrongPassword123!"},
+    )
+    assert admin_login.status_code == 200, admin_login.text
+    admin_headers = bearer(admin_login.json()["access_token"])
+    admin_detail = client.get(f"/api/analytics/runs/{run_id}", headers=admin_headers)
+    assert admin_detail.status_code == 200
+    assert admin_detail.json()["trace_id"] == "trace-abc"
+
+    evidence_meta = client.get(f"/api/analytics/runs/{run_id}/evidence", headers=admin_headers)
     assert evidence_meta.status_code == 200
     meta = evidence_meta.json()["items"][0]
     assert meta["agent_name"] == "data_analyst"
     assert meta["node_name"] == "data_analyst"
     evidence_detail = client.get(
-        f"/api/analytics/runs/{run_id}/evidence/{evidence_id}", headers=headers
+        f"/api/analytics/runs/{run_id}/evidence/{evidence_id}", headers=admin_headers
     )
     assert evidence_detail.status_code == 200
     assert evidence_detail.json()["agent_name"] == "data_analyst"
     assert evidence_detail.json()["node_name"] == "data_analyst"
 
     assert client.get(f"/api/analytics/runs/{run_id}/events").status_code == 401
-    events = client.get(f"/api/analytics/runs/{run_id}/events", headers=headers)
+    events = client.get(f"/api/analytics/runs/{run_id}/events", headers=admin_headers)
     assert events.status_code == 200
     events_body = events.json()
     assert events_body["total"] == 3
@@ -388,13 +405,17 @@ def test_dataset_architecture_v2_run_fields_quality_and_sanitized_events(client,
     assert "prompt" not in raw_serialized
     assert "reasoning_content" not in raw_serialized
 
-    page = client.get(f"/api/analytics/runs/{run_id}/events", params={"limit": 1, "offset": 1}, headers=headers)
+    page = client.get(f"/api/analytics/runs/{run_id}/events", params={"limit": 1, "offset": 1}, headers=admin_headers)
     assert page.status_code == 200
     assert page.json()["total"] == 3
     assert page.json()["limit"] == 1
     assert page.json()["offset"] == 1
     assert [item["seq"] for item in page.json()["items"]] == [2]
-    assert client.get(f"/api/analytics/runs/{__import__('uuid').uuid4()}/events", headers=headers).status_code == 404
+    newest = client.get(f"/api/analytics/runs/{run_id}/events", params={"limit": 2, "offset": 0}, headers=admin_headers)
+    assert newest.status_code == 200
+    assert newest.json()["total"] == 3
+    assert [item["seq"] for item in newest.json()["items"]] == [2, 3]
+    assert client.get(f"/api/analytics/runs/{__import__('uuid').uuid4()}/events", headers=admin_headers).status_code == 404
 
 
 def test_v1_run_rows_remain_readable_exportable_and_have_empty_events(client, monkeypatch):
@@ -448,7 +469,7 @@ def test_v1_run_rows_remain_readable_exportable_and_have_empty_events(client, mo
     assert body["versions"]["guardrails"] is None
     assert body["quality"] is None
     assert body["usage"]["model_calls"] == 0
-    assert body["trace_id"] is None
+    assert "trace_id" not in body
     export = client.get(f"/api/analytics/runs/{legacy_id}/export?format=markdown", headers=headers)
     assert export.status_code == 200
     assert export.text == "# Legacy report"

@@ -103,6 +103,7 @@ export class FakeBackend {
   analyticsRunInitialAgent: string | null = 'data_analyst';
   analyticsRunV1Compatibility = false;
   analyticsEventsError = false;
+  analyticsEventsTotalOverride: number | null = null;
   analyticsRuns = new Map<string, RunDetail>();
   analyticsEvents = new Map<string, RunEvent[]>();
   analyticsEvidence = new Map<string, EvidenceDetail[]>();
@@ -441,9 +442,10 @@ export class FakeBackend {
       const requestedOffset = Number(searchParams?.get('offset') ?? 0);
       const limit = Math.min(200, Math.max(1, Number.isFinite(requestedLimit) ? requestedLimit : 100));
       const offset = Math.max(0, Number.isFinite(requestedOffset) ? requestedOffset : 0);
+      const newest = [...all].reverse().slice(offset, offset + limit).reverse();
       return json(200, {
-        items: all.slice(offset, offset + limit),
-        total: all.length,
+        items: newest,
+        total: this.analyticsEventsTotalOverride ?? all.length,
         limit,
         offset,
       });

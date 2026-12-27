@@ -502,7 +502,7 @@ report/API compatibility.
 
 ### 8.2 Verification
 
-- Backend: `cd backend && .venv/bin/python -m pytest -q` → **159 passed**.
+- Backend: `cd backend && .venv/bin/python -m pytest -q` → **160 passed**.
 - Frontend: `cd frontend && npm test` → **55 passed**; `npm run lint` and
   `npm run build` clean.
 - Migration upgrade/downgrade verified on PostgreSQL 16.15 (temporary DB

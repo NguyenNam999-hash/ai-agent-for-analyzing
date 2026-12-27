@@ -155,11 +155,11 @@ def list_run_events(
     rows = db.scalars(
         select(AnalyticsRunEvent)
         .where(AnalyticsRunEvent.run_id == run_id)
-        .order_by(AnalyticsRunEvent.seq.asc())
+        .order_by(AnalyticsRunEvent.seq.desc())
         .limit(bounded_limit)
         .offset(bounded_offset)
     ).all()
-    return list(rows), total
+    return list(reversed(rows)), total
 
 
 def serialize_run_event(event: AnalyticsRunEvent) -> dict[str, Any]:

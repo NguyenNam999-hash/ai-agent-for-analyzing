@@ -310,6 +310,25 @@ def test_run_job_v2_failure_marks_failed_and_leaves_trace_null_when_disabled(mon
     assert tracer.flushes == 1
 
 
+def test_run_job_v2_respects_configured_token_limit(monkeypatch):
+    _settings(monkeypatch, agent_max_input_tokens_per_run=5)
+    monkeypatch.setattr(
+        analytics_service,
+        "make_gateway",
+        lambda settings: FakeGateway(_full_responses()),
+        raising=False,
+    )
+    monkeypatch.setattr(analytics_service, "make_tools", lambda settings, executor: FakeTools(), raising=False)
+    monkeypatch.setattr(analytics_service, "make_tracer", lambda settings: FakeServiceTracer(), raising=False)
+    run_id, _ = _create_run()
+    analytics_service.run_job(str(run_id))
+    with SessionLocal() as db:
+        run = db.get(AnalyticsRun, run_id)
+        assert run is not None
+        assert run.status == "failed"
+        assert run.error_code == "TOKEN_BUDGET_EXCEEDED"
+
+
 def test_run_job_v2_cancellation_mid_stage_marks_cancelled(monkeypatch):
     _settings(monkeypatch)
     current = {"run_id": ""}

@@ -55,6 +55,7 @@ describe('Analytics v2 stage and provenance UI', () => {
   it('renders the stage timeline with static labels, aria-live and current step', async () => {
     const backend = setup('running');
     backend.analyticsRunInitialAgent = 'evidence_gate';
+    backend.analyticsEventsTotalOverride = 120;
     const user = userEvent.setup();
     renderApp(backend, '/analytics');
 
@@ -63,6 +64,7 @@ describe('Analytics v2 stage and provenance UI', () => {
 
     const current = await screen.findByText('Current stage: Evidence gate');
     expect(current).toHaveAttribute('aria-live', 'polite');
+    expect(await screen.findByText('Evidence 1 · Events 120')).toBeInTheDocument();
     const timeline = screen.getByRole('region', { name: 'Analysis stages' });
     expect(within(timeline).getByText('Data Analyst')).toBeInTheDocument();
     expect(within(timeline).getByText('Insight guard')).toBeInTheDocument();

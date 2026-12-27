@@ -24,6 +24,7 @@ class RuntimeHooks:
     trace_context: TraceContext | None = None
     guardrail_engine: GuardrailEngine | None = None
     clock: Callable[[], float] = time.monotonic
+    limits: dict[str, Any] | None = None
 
 
 class NodeRuntime:
@@ -79,7 +80,7 @@ class NodeRuntime:
     def check_limits(self, state: Any, node_name: str, agent_name: str | None = None) -> None:
         payload = self._limit_payload(state)
         context = self._context(state, node_name, agent_name)
-        decision = guard_graph_loop(context, payload)
+        decision = guard_graph_loop(context, payload, limits=self.hooks.limits)
         if decision.decision == "block":
             raise RunFailure(
                 decision.code or "GUARDRAIL_ERROR",

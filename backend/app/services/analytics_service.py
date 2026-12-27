@@ -29,6 +29,7 @@ from app.analytics_agent.graph.nodes import NodeDeps
 from app.analytics_agent.graph.state import initial_state
 from app.analytics_agent.graph.wrapper import NodeRuntime, RuntimeHooks
 from app.analytics_agent.guardrails import build_default_engine
+from app.analytics_agent.guardrails.graph import DEFAULT_GRAPH_LIMITS
 from app.analytics_agent.harness import AnalyticsHarness, HarnessHooks, HarnessLimits
 from app.analytics_agent.model_gateway import ModelConfig, OpenCodeGoClient
 from app.analytics_agent.observability import LangfuseTracer, NoopTracer, TraceContext
@@ -179,6 +180,28 @@ def make_tracer(settings: Settings) -> Any:
         secret_values=_secret_values(settings),
         flush_timeout_seconds=float(getattr(settings, "agent_trace_flush_timeout_seconds", 2.0) or 2.0),
     )
+
+
+def make_graph_limits(settings: Settings) -> dict[str, Any]:
+    return {
+        "max_model_turns": int(settings.agent_max_steps),
+        "max_tool_calls": int(settings.agent_max_tool_calls),
+        "max_repairs": int(settings.agent_max_repairs),
+        "max_followups": int(
+            getattr(settings, "agent_max_followups", DEFAULT_GRAPH_LIMITS["max_followups"])
+        ),
+        "timeout_seconds": float(settings.agent_run_timeout_seconds),
+        "max_input_tokens": int(settings.agent_max_input_tokens_per_run),
+        "cost_limit_usd": float(settings.agent_run_cost_limit_usd),
+        "max_policy_violations": int(
+            getattr(
+                settings,
+                "agent_max_policy_violations",
+                DEFAULT_GRAPH_LIMITS["max_policy_violations"],
+            )
+        ),
+        "max_graph_steps": int(getattr(settings, "agent_max_graph_steps", 60) or 60),
+    }
 
 
 def make_agent_model_configs(settings: Settings, run_id: str) -> dict[str, AgentModelConfig]:
@@ -570,6 +593,7 @@ def _run_v2_job(
             schema=getattr(settings, "agent_checkpointer_schema", "agent_runtime") or "agent_runtime",
         )
         executor = make_executor(settings)
+        graph_limits = make_graph_limits(settings)
         runtime = NodeRuntime(
             RuntimeHooks(
                 is_cancelled=lambda: _is_cancelled(run_id),
@@ -577,6 +601,7 @@ def _run_v2_job(
                 tracer=tracer,
                 trace_context=trace_context,
                 guardrail_engine=build_default_engine(),
+                limits=graph_limits,
             )
         )
         deps = NodeDeps(
@@ -616,7 +641,7 @@ def _run_v2_job(
         graph = build_graph(
             deps,
             checkpointer=saver,
-            recursion_limit=int(getattr(settings, "agent_max_graph_steps", 60) or 60),
+            recursion_limit=int(graph_limits["max_graph_steps"]),
         )
         result = graph.invoke(initial, {"configurable": {"thread_id": run_id}})
         final_status = result.get("final_status") if isinstance(result, Mapping) else None
@@ -812,6 +837,7 @@ def serialize_run_detail(
     evidence_count: int,
     *,
     quality: dict[str, Any] | None = None,
+    include_trace_id: bool = False,
 ) -> dict[str, Any]:
     error = None
     if run.status == "failed":
@@ -832,7 +858,7 @@ def serialize_run_detail(
             "score": None,
             "issue_count": None,
         }
-    return {
+    payload = {
         **serialize_run_summary(run),
         "dataset_version": run.dataset_version,
         "model": {"provider": run.model_provider, "id": run.model_id, "variant": run.model_variant},
@@ -841,7 +867,6 @@ def serialize_run_detail(
         "report_schema_version": run.report_schema_version,
         "versions": versions,
         "quality": quality,
-        "trace_id": getattr(run, "langfuse_trace_id", None),
         "usage": {
             "steps": run.step_count,
             "model_calls": int(getattr(run, "model_call_count", 0) or 0),
@@ -858,6 +883,9 @@ def serialize_run_detail(
         "evidence_count": evidence_count,
         "error": error,
     }
+    if include_trace_id:
+        payload["trace_id"] = getattr(run, "langfuse_trace_id", None)
+    return payload
 
 
 def _parse_metric_filter(raw: str | None, field: str) -> tuple[str, float] | None:

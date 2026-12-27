@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     agent_max_steps: int = 24
     agent_max_tool_calls: int = 30
     agent_max_repairs: int = 2
+    agent_max_followups: int = 2
+    agent_max_policy_violations: int = 3
     agent_run_timeout_seconds: int = 240
     agent_sql_timeout_ms: int = 5000
     agent_sql_max_rows: int = 200

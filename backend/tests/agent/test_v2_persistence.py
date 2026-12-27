@@ -147,10 +147,25 @@ def test_repository_events_are_sequenced_append_only_and_sanitized():
         assert "sk-abcdefghijklmnop" not in str(second.payload)
         assert "secret chain of thought" not in str(second.payload)
 
-        rows, total = list_run_events(db, run.id, limit=1, offset=1)
+        rows, total = list_run_events(db, run.id, limit=1, offset=0)
         assert total == 2
         assert len(rows) == 1
         assert rows[0].seq == 2
+        for index in range(3, 6):
+            append_run_event(
+                db,
+                run.id,
+                {
+                    "event_type": "node_completed",
+                    "node_name": "data_analyst",
+                    "agent_name": "data_analyst",
+                    "payload": {"step": index},
+                },
+            )
+        db.commit()
+        recent, total = list_run_events(db, run.id, limit=2, offset=0)
+        assert total == 5
+        assert [row.seq for row in recent] == [4, 5]
         serialized = serialize_run_event(second)
         assert serialized["seq"] == 2
         assert serialized["event_type"] == "guardrail_decision"

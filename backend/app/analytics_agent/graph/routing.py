@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from ..contracts import GOAL_KEYS, REPAIR_ROUTE_ALLOWLIST
@@ -10,6 +11,15 @@ from ..guardrails.graph import DEFAULT_GRAPH_LIMITS, ROUTE_ALLOWLIST
 
 MAX_REPAIRS = DEFAULT_GRAPH_LIMITS["max_repairs"]
 MAX_FOLLOWUPS = DEFAULT_GRAPH_LIMITS["max_followups"]
+
+
+def _limit_int(limits: Mapping[str, Any] | None, key: str, default: int) -> int:
+    if isinstance(limits, Mapping) and limits.get(key) is not None:
+        try:
+            return int(limits[key])
+        except (TypeError, ValueError):
+            return default
+    return default
 
 
 def _budget(state: Any) -> Any:
@@ -90,7 +100,7 @@ def route_after_evidence_gate(state: Any) -> str:
     return "insight_generator"
 
 
-def route_after_insight(state: Any) -> str:
+def route_after_insight(state: Any, *, limits: Mapping[str, Any] | None = None) -> str:
     if _has_error(state):
         return "fail"
     insights = field(state, "insights", None)
@@ -98,7 +108,7 @@ def route_after_insight(state: Any) -> str:
         return "insight_generator"
     needs = field(insights, "needs_more_evidence", []) or []
     if needs:
-        if _followup_count(state) < MAX_FOLLOWUPS:
+        if _followup_count(state) < _limit_int(limits, "max_followups", MAX_FOLLOWUPS):
             return "data_analyst"
         return "fail"
     return "report_generator"
@@ -123,7 +133,7 @@ def quality_repair_route(review: Any) -> str:
     return "report_generator"
 
 
-def route_after_quality(state: Any) -> str:
+def route_after_quality(state: Any, *, limits: Mapping[str, Any] | None = None) -> str:
     if _has_error(state):
         return "fail"
     review = field(state, "quality_review", None)
@@ -133,7 +143,7 @@ def route_after_quality(state: Any) -> str:
     if verdict == "pass":
         return "deterministic_validator"
     if verdict in ("revise", "block"):
-        if _repair_count(state) >= MAX_REPAIRS:
+        if _repair_count(state) >= _limit_int(limits, "max_repairs", MAX_REPAIRS):
             return "fail"
         return quality_repair_route(review)
     return "fail"
@@ -148,14 +158,14 @@ def repair_route_for_violations(violations: list[Any] | None) -> str:
     return "report_generator"
 
 
-def route_after_validator(state: Any) -> str:
+def route_after_validator(state: Any, *, limits: Mapping[str, Any] | None = None) -> str:
     if _has_error(state):
         return "fail"
     approved = bool(field(state, "validator_approved", False))
     if approved and field(state, "draft_report", None):
         return "renderer"
     violations = field(state, "validation_violations", []) or []
-    if _repair_count(state) >= MAX_REPAIRS:
+    if _repair_count(state) >= _limit_int(limits, "max_repairs", MAX_REPAIRS):
         return "fail"
     if violations:
         return repair_route_for_violations(violations)
@@ -182,6 +192,18 @@ ROUTERS = {
     "renderer": route_after_renderer,
 }
 
+
+def routers_with_limits(limits: Mapping[str, Any] | None) -> dict[str, Any]:
+    if not isinstance(limits, Mapping) or not limits:
+        return dict(ROUTERS)
+    return {
+        **ROUTERS,
+        "insight_generator": lambda state: route_after_insight(state, limits=limits),
+        "quality_checker": lambda state: route_after_quality(state, limits=limits),
+        "deterministic_validator": lambda state: route_after_validator(state, limits=limits),
+    }
+
+
 __all__ = [
     "ROUTERS",
     "ROUTE_ALLOWLIST",
@@ -198,4 +220,5 @@ __all__ = [
     "route_after_renderer",
     "route_after_report",
     "route_after_validator",
+    "routers_with_limits",
 ]

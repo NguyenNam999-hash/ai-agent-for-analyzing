@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from ._util import field
@@ -121,26 +122,45 @@ def _breach(code: str, path: str, message: str) -> GuardrailDecision:
     )
 
 
-def guard_graph_loop(ctx: GuardrailContext, payload: Any) -> GuardrailDecision:
+def _resolved_limits(limits: Mapping[str, Any] | None) -> dict[str, float]:
+    resolved = {key: float(value) for key, value in DEFAULT_GRAPH_LIMITS.items()}
+    if isinstance(limits, Mapping):
+        for key, value in limits.items():
+            if key not in resolved or value is None:
+                continue
+            try:
+                resolved[key] = float(value)
+            except (TypeError, ValueError):
+                continue
+    return resolved
+
+
+def guard_graph_loop(
+    ctx: GuardrailContext,
+    payload: Any,
+    *,
+    limits: Mapping[str, Any] | None = None,
+) -> GuardrailDecision:
+    active = _resolved_limits(limits)
     if bool(field(payload, "cancelled", False)):
         return _breach("CANCELLED", "cancelled", "Run was cancelled.")
-    if _number(payload, "graph_steps") > DEFAULT_GRAPH_LIMITS["max_graph_steps"]:
+    if _number(payload, "graph_steps") > active["max_graph_steps"]:
         return _breach("GRAPH_STEP_LIMIT", "graph_steps", "Graph step limit reached.")
-    if _number(payload, "wall_seconds") > DEFAULT_GRAPH_LIMITS["timeout_seconds"]:
+    if _number(payload, "wall_seconds") > active["timeout_seconds"]:
         return _breach("RUN_TIMEOUT", "wall_seconds", "Run exceeded its wall-clock budget.")
-    if _number(payload, "input_tokens") > DEFAULT_GRAPH_LIMITS["max_input_tokens"]:
+    if _number(payload, "input_tokens") > active["max_input_tokens"]:
         return _breach("TOKEN_BUDGET_EXCEEDED", "input_tokens", "Input token budget exceeded.")
-    if _number(payload, "cost_usd") > DEFAULT_GRAPH_LIMITS["cost_limit_usd"]:
+    if _number(payload, "cost_usd") > active["cost_limit_usd"]:
         return _breach("COST_BUDGET_EXCEEDED", "cost_usd", "Run cost budget exceeded.")
-    if _number(payload, "model_turns") > DEFAULT_GRAPH_LIMITS["max_model_turns"]:
+    if _number(payload, "model_turns") > active["max_model_turns"]:
         return _breach("BUDGET_EXHAUSTED", "model_turns", "Model turn budget exhausted.")
-    if _number(payload, "tool_calls") > DEFAULT_GRAPH_LIMITS["max_tool_calls"]:
+    if _number(payload, "tool_calls") > active["max_tool_calls"]:
         return _breach("BUDGET_EXHAUSTED", "tool_calls", "Tool call budget exhausted.")
-    if _number(payload, "repair_count") > DEFAULT_GRAPH_LIMITS["max_repairs"]:
+    if _number(payload, "repair_count") > active["max_repairs"]:
         return _breach("BUDGET_EXHAUSTED", "repair_count", "Repair budget exhausted.")
-    if _number(payload, "followup_count") > DEFAULT_GRAPH_LIMITS["max_followups"]:
+    if _number(payload, "followup_count") > active["max_followups"]:
         return _breach("BUDGET_EXHAUSTED", "followup_count", "Evidence follow-up budget exhausted.")
-    if _number(payload, "policy_violations") >= DEFAULT_GRAPH_LIMITS["max_policy_violations"]:
+    if _number(payload, "policy_violations") >= active["max_policy_violations"]:
         return _breach(
             "POLICY_VIOLATION_LIMIT",
             "policy_violations",

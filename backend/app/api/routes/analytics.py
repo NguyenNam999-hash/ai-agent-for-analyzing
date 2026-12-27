@@ -89,12 +89,18 @@ def list_runs(
 def get_run(
     run_id: uuid.UUID,
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("analytics:read")),
+    user: User = Depends(require_permission("analytics:read")),
 ) -> dict:
     run = _run_or_404(db, run_id)
     evidence_count = analytics_service.get_evidence_count(db, run_id)
     quality = analytics_service.get_run_quality(db, run)
-    return analytics_service.serialize_run_detail(run, evidence_count, quality=quality)
+    role = getattr(user.role, "value", user.role)
+    return analytics_service.serialize_run_detail(
+        run,
+        evidence_count,
+        quality=quality,
+        include_trace_id=role == "admin",
+    )
 
 
 @router.get("/runs/{run_id}/events")
