@@ -5,21 +5,43 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import time
 import uuid
-from datetime import UTC, date, datetime, time, timedelta
+from collections.abc import Mapping
+from datetime import UTC, date, datetime, time as datetime_time, timedelta
 from typing import Any
 
+from langgraph.errors import GraphRecursionError
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.analytics_agent.contracts import DEFAULT_FULL_QUESTION, GOAL_KEYS
 from app.analytics_agent.errors import RunFailure, ToolError
+from app.analytics_agent.gateway import AgentModelConfig, LiteLLMGateway
+from app.analytics_agent.graph import (
+    ORCHESTRATOR_V2,
+    CheckpointerError,
+    build_checkpointer,
+    build_graph,
+    resolve_orchestrator,
+)
+from app.analytics_agent.graph.nodes import NodeDeps
+from app.analytics_agent.graph.state import initial_state
+from app.analytics_agent.graph.wrapper import NodeRuntime, RuntimeHooks
+from app.analytics_agent.guardrails import build_default_engine
 from app.analytics_agent.harness import AnalyticsHarness, HarnessHooks, HarnessLimits
 from app.analytics_agent.model_gateway import ModelConfig, OpenCodeGoClient
+from app.analytics_agent.observability import LangfuseTracer, NoopTracer, TraceContext
+from app.analytics_agent.repository import (
+    append_run_event,
+    list_run_events as list_run_event_rows,
+    serialize_run_event,
+)
 from app.analytics_agent.sql_executor import SqlExecutor
+from app.analytics_agent.tools import AnalyticsTools
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
-from app.db.models import AnalyticsEvidence, AnalyticsRun, User
+from app.db.models import AnalyticsEvidence, AnalyticsRun, AnalyticsRunEvent, User
 from app.db.session import SessionLocal
 
 logger = logging.getLogger("app.analytics")
@@ -99,6 +121,109 @@ def make_limits(settings: Settings) -> HarnessLimits:
     )
 
 
+V2_AGENT_ORDER = ("data_analyst", "insight_generator", "report_generator", "quality_checker")
+ACCESSIBLE_STAGE_LABELS: dict[str, str] = {
+    "queued": "Queued",
+    "running": "Running",
+    "input_guard": "Checking request",
+    "data_analyst": "Analyzing data",
+    "evidence_gate": "Checking evidence",
+    "insight_generator": "Generating insights",
+    "insight_guard": "Checking insights",
+    "report_generator": "Writing report",
+    "quality_checker": "Checking quality",
+    "deterministic_validator": "Validating report",
+    "renderer": "Rendering report",
+    "finalize": "Finalizing report",
+    "policy_refusal": "Policy refusal",
+    "completed": "Completed",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+}
+
+
+def _secret_values(settings: Settings) -> tuple[str, ...]:
+    values = []
+    for value in (
+        getattr(settings, "llm_api_key", None),
+        getattr(settings, "database_url", None),
+        getattr(settings, "agent_database_url", None),
+        getattr(settings, "langfuse_public_key", None),
+        getattr(settings, "langfuse_secret_key", None),
+    ):
+        if value and len(str(value)) >= 4 and str(value) not in values:
+            values.append(str(value))
+    return tuple(values)
+
+
+def make_gateway(settings: Settings) -> Any:
+    return LiteLLMGateway()
+
+
+def make_tools(settings: Settings, executor: SqlExecutor) -> Any:
+    return AnalyticsTools(executor, settings.agent_dataset_version)
+
+
+def make_tracer(settings: Settings) -> Any:
+    if not getattr(settings, "langfuse_enabled", False):
+        return NoopTracer()
+    host = getattr(settings, "langfuse_host", None) or getattr(settings, "langfuse_base_url", None)
+    return LangfuseTracer(
+        enabled=True,
+        public_key=getattr(settings, "langfuse_public_key", None),
+        secret_key=getattr(settings, "langfuse_secret_key", None),
+        host=host,
+        environment=getattr(settings, "langfuse_environment", None),
+        sample_rate=float(getattr(settings, "langfuse_sample_rate", 1.0) or 0.0),
+        content_mode=getattr(settings, "agent_trace_content_mode", "redacted"),
+        secret_values=_secret_values(settings),
+        flush_timeout_seconds=float(getattr(settings, "agent_trace_flush_timeout_seconds", 2.0) or 2.0),
+    )
+
+
+def make_agent_model_configs(settings: Settings, run_id: str) -> dict[str, AgentModelConfig]:
+    configs: dict[str, AgentModelConfig] = {}
+    for agent in V2_AGENT_ORDER:
+        configs[agent] = AgentModelConfig(
+            agent=agent,
+            provider=settings.llm_provider or "opencode-go",
+            model_id=settings.llm_model,
+            variant=settings.agent_model_variant,
+            base_url=settings.llm_base_url,
+            api_key=settings.llm_api_key or "",
+            max_output_tokens=settings.agent_max_output_tokens_per_call,
+            timeout_seconds=settings.agent_model_timeout_seconds,
+            max_retries=settings.agent_model_max_retries,
+            session_id=run_id,
+            input_price_per_m=settings.agent_pricing_input_per_m,
+            cache_read_price_per_m=settings.agent_pricing_cache_read_per_m,
+            output_price_per_m=settings.agent_pricing_output_per_m,
+        )
+    return configs
+
+
+def _trace_metadata(
+    settings: Settings,
+    *,
+    mode: str,
+    language: str,
+    dataset_version: str,
+) -> dict[str, Any]:
+    return {
+        "mode": mode,
+        "language": language,
+        "dataset_version": dataset_version,
+        "graph_version": getattr(settings, "agent_graph_version", "graph-v2"),
+        "agents_version": getattr(settings, "agent_agents_version", "agents-v2"),
+        "guardrails_version": getattr(settings, "agent_guardrails_version", "guardrails-v2"),
+        "prompt_version": settings.agent_prompt_version,
+        "tools_version": settings.agent_tools_version,
+        "report_schema_version": "1.0",
+        "primary_model": settings.llm_model,
+        "primary_variant": settings.agent_model_variant,
+    }
+
+
 def check_dataset_ready(settings: Settings | None = None) -> dict[str, Any]:
     settings = settings or get_settings()
     _require_enabled(settings)
@@ -154,6 +279,13 @@ def dataset_payload(settings: Settings | None = None) -> dict[str, Any]:
             "id": settings.llm_model,
             "display_name": "DeepSeek V4.1 Flash 1214",
             "variant": settings.agent_model_variant,
+        },
+        "architecture": {
+            "orchestrator": resolve_orchestrator(settings),
+            "graph_version": getattr(settings, "agent_graph_version", "graph-v2"),
+            "agents": list(V2_AGENT_ORDER),
+            "guardrails_version": getattr(settings, "agent_guardrails_version", "guardrails-v2"),
+            "agents_version": getattr(settings, "agent_agents_version", "agents-v2"),
         },
         "six_goals": list(GOAL_KEYS),
     }
@@ -322,6 +454,218 @@ def _update_progress(run_id: str, progress: dict[str, Any]) -> None:
         db.commit()
 
 
+def _persist_event(run_id: str, event: dict[str, Any], settings: Settings) -> None:
+    try:
+        with SessionLocal() as db:
+            run = db.get(AnalyticsRun, uuid.UUID(run_id))
+            if run is None or run.status != "running":
+                return
+            append_run_event(db, run.id, event, secret_values=_secret_values(settings))
+            node_name = event.get("node_name")
+            if event.get("event_type") == "node_started" and node_name:
+                run.current_agent = str(node_name)[:48]
+            db.commit()
+    except Exception:
+        logger.warning("analytics_event_persist_failed", extra={"run_id": run_id})
+
+
+def _update_trace_id(run_id: str, trace_id: Any) -> None:
+    if not trace_id:
+        return
+    try:
+        with SessionLocal() as db:
+            run = db.get(AnalyticsRun, uuid.UUID(run_id))
+            if run is None or run.status != "running":
+                return
+            run.langfuse_trace_id = str(trace_id)[:128]
+            db.commit()
+    except Exception:
+        logger.warning("analytics_trace_id_persist_failed", extra={"run_id": run_id})
+
+
+def _mark_run_failure(run_id: str, code: str, message: str) -> None:
+    with SessionLocal() as db:
+        run = db.get(AnalyticsRun, uuid.UUID(run_id))
+        if run is None:
+            return
+        if run.status == "cancelled" or code == "CANCELLED":
+            run.status = "cancelled"
+        else:
+            run.status = "failed"
+            run.error_code = code
+            run.error_message = message[:1000]
+        run.finished_at = _now()
+        db.commit()
+
+
+def _persist_v2_success(run_id: str, result: Mapping[str, Any], *, trace_id: Any = None) -> None:
+    budget = result.get("budget") if isinstance(result.get("budget"), Mapping) else {}
+    quality_review = result.get("quality_review") if isinstance(result.get("quality_review"), Mapping) else {}
+    verdict = quality_review.get("verdict")
+    quality_verdict = str(verdict) if verdict in ("pass", "revise", "block") else None
+    with SessionLocal() as db:
+        run = db.get(AnalyticsRun, uuid.UUID(run_id))
+        if run is None or run.status != "running":
+            return
+        run.status = "completed"
+        run.report_json = result.get("draft_report")
+        run.rendered_json = result.get("rendered")
+        run.report_markdown = result.get("report_markdown")
+        run.step_count = int(result.get("graph_steps") or budget.get("model_turns") or 0)
+        run.model_call_count = int(budget.get("model_turns") or 0)
+        run.tool_call_count = int(budget.get("tool_calls") or 0)
+        run.repair_count = int(budget.get("repair_count") or 0)
+        run.followup_count = int(budget.get("followup_count") or 0)
+        run.input_tokens = int(budget.get("input_tokens") or 0)
+        run.cached_input_tokens = int(budget.get("cached_input_tokens") or 0)
+        run.output_tokens = int(budget.get("output_tokens") or 0)
+        run.cost_usd = float(budget.get("cost_usd") or 0.0)
+        run.current_agent = run.current_agent or "finalize"
+        run.quality_verdict = quality_verdict
+        if trace_id:
+            run.langfuse_trace_id = str(trace_id)[:128]
+        run.error_code = None
+        run.error_message = None
+        run.finished_at = _now()
+        db.commit()
+
+
+def _run_v2_job(
+    run_id: str,
+    *,
+    user_id: str,
+    mode: str,
+    question: str,
+    language: str,
+    dataset_version: str,
+    settings: Settings,
+) -> None:
+    tracer = make_tracer(settings)
+    trace_context = TraceContext(run_id=run_id, enabled=False)
+    trace_status = "failed"
+    trace_error: str | None = None
+    saver = None
+    try:
+        try:
+            started = tracer.start_run(
+                run_id=run_id,
+                user_id=user_id,
+                metadata=_trace_metadata(
+                    settings,
+                    mode=mode,
+                    language=language,
+                    dataset_version=dataset_version,
+                ),
+                tags=["agent-v2", mode, language, settings.app_env],
+            )
+            if started is not None:
+                trace_context = started
+        except Exception:
+            logger.warning("analytics_trace_start_failed", extra={"run_id": run_id})
+        if getattr(trace_context, "trace_id", None):
+            _update_trace_id(run_id, trace_context.trace_id)
+
+        saver = build_checkpointer(
+            settings,
+            schema=getattr(settings, "agent_checkpointer_schema", "agent_runtime") or "agent_runtime",
+        )
+        executor = make_executor(settings)
+        runtime = NodeRuntime(
+            RuntimeHooks(
+                is_cancelled=lambda: _is_cancelled(run_id),
+                record_event=lambda event: _persist_event(run_id, event, settings),
+                tracer=tracer,
+                trace_context=trace_context,
+                guardrail_engine=build_default_engine(),
+            )
+        )
+        deps = NodeDeps(
+            gateway=make_gateway(settings),
+            runtime=runtime,
+            tools=make_tools(settings, executor),
+            sql_executor=executor,
+            dataset_version=dataset_version,
+            as_of_date="2022-12-10",
+            model_configs=make_agent_model_configs(settings, run_id),
+            secret_values=_secret_values(settings),
+            evidence_sink=lambda record: _persist_evidence(run_id, record),
+        )
+        versions = {
+            "graph_version": getattr(settings, "agent_graph_version", "graph-v2"),
+            "agents_version": getattr(settings, "agent_agents_version", "agents-v2"),
+            "guardrails_version": getattr(settings, "agent_guardrails_version", "guardrails-v2"),
+            "prompt_version": settings.agent_prompt_version,
+            "tools_version": settings.agent_tools_version,
+            "report_schema_version": "1.0",
+            "agent_models": {
+                agent: f"{settings.llm_model}:{settings.agent_model_variant}"
+                for agent in V2_AGENT_ORDER
+            },
+        }
+        initial = initial_state(
+            run_id=run_id,
+            user_id=user_id,
+            mode=mode,
+            question=question,
+            language=language,
+            dataset_version=dataset_version,
+            as_of_date="2022-12-10",
+            versions=versions,
+            budget={"started_at": time.monotonic()},
+        )
+        graph = build_graph(
+            deps,
+            checkpointer=saver,
+            recursion_limit=int(getattr(settings, "agent_max_graph_steps", 60) or 60),
+        )
+        result = graph.invoke(initial, {"configurable": {"thread_id": run_id}})
+        final_status = result.get("final_status") if isinstance(result, Mapping) else None
+        if final_status == "completed":
+            if not result.get("draft_report") or not result.get("rendered") or not result.get("report_markdown"):
+                raise RunFailure("RUN_FAILED", "Graph completed without a validated report.")
+            _persist_v2_success(run_id, result, trace_id=getattr(trace_context, "trace_id", None))
+            trace_status = "completed"
+            trace_error = None
+        elif final_status == "cancelled":
+            raise RunFailure("CANCELLED", "Run was cancelled.")
+        else:
+            code = str(result.get("error_code") or "RUN_FAILED")
+            message = str(result.get("error_message") or "Run terminated by deterministic graph policy.")
+            raise RunFailure(code, message)
+    except GraphRecursionError as exc:
+        trace_status = "failed"
+        trace_error = "GRAPH_STEP_LIMIT"
+        raise RunFailure("GRAPH_STEP_LIMIT", "Graph step limit reached.") from exc
+    except CheckpointerError as exc:
+        trace_status = "failed"
+        trace_error = exc.code
+        raise RunFailure(exc.code, exc.message) from exc
+    except RunFailure as exc:
+        trace_status = "cancelled" if exc.code == "CANCELLED" else "failed"
+        trace_error = exc.code
+        raise
+    except Exception:
+        trace_status = "failed"
+        trace_error = "INTERNAL_ERROR"
+        raise
+    finally:
+        try:
+            tracer.finish_run(trace_context, status=trace_status, error_code=trace_error)
+        except Exception:
+            logger.warning("analytics_trace_finish_failed", extra={"run_id": run_id})
+        try:
+            tracer.flush()
+        except Exception:
+            logger.warning("analytics_trace_flush_failed", extra={"run_id": run_id})
+        if saver is not None:
+            connection = getattr(saver, "conn", None)
+            if connection is not None:
+                try:
+                    connection.close()
+                except Exception:
+                    pass
+
+
 def run_job(run_id: str) -> None:
     settings = get_settings()
     semaphore = _get_semaphore(settings)
@@ -341,6 +685,29 @@ def run_job(run_id: str) -> None:
                 mode = run.mode
                 question = run.question
                 language = run.language
+                created_by = str(run.created_by)
+                dataset_version = run.dataset_version
+            if resolve_orchestrator(settings) == ORCHESTRATOR_V2:
+                try:
+                    _run_v2_job(
+                        run_id,
+                        user_id=created_by,
+                        mode=mode,
+                        question=question,
+                        language=language,
+                        dataset_version=dataset_version,
+                        settings=settings,
+                    )
+                except RunFailure as failure:
+                    _mark_run_failure(run_id, failure.code, failure.message)
+                except Exception:
+                    logger.exception("analytics_run_failed", extra={"run_id": run_id})
+                    _mark_run_failure(
+                        run_id,
+                        "INTERNAL_ERROR",
+                        "An unexpected error occurred while running the analysis.",
+                    )
+                return
             executor = make_executor(settings)
             model_config = make_model_config(settings)
             harness = AnalyticsHarness(
@@ -382,31 +749,14 @@ def run_job(run_id: str) -> None:
                     run.error_message = None
                     db.commit()
             except RunFailure as failure:
-                with SessionLocal() as db:
-                    run = db.get(AnalyticsRun, uuid.UUID(run_id))
-                    if run is None:
-                        return
-                    if run.status == "cancelled" or failure.code == "CANCELLED":
-                        run.status = "cancelled"
-                    else:
-                        run.status = "failed"
-                        run.error_code = failure.code
-                        run.error_message = failure.message[:1000]
-                    run.finished_at = _now()
-                    db.commit()
+                _mark_run_failure(run_id, failure.code, failure.message)
             except Exception:
                 logger.exception("analytics_run_failed", extra={"run_id": run_id})
-                with SessionLocal() as db:
-                    run = db.get(AnalyticsRun, uuid.UUID(run_id))
-                    if run is not None:
-                        if run.status == "cancelled":
-                            run.status = "cancelled"
-                        else:
-                            run.status = "failed"
-                            run.error_code = "INTERNAL_ERROR"
-                            run.error_message = "An unexpected error occurred while running the analysis."
-                        run.finished_at = _now()
-                        db.commit()
+                _mark_run_failure(
+                    run_id,
+                    "INTERNAL_ERROR",
+                    "An unexpected error occurred while running the analysis.",
+                )
     finally:
         with _worker_lock:
             _active_jobs.discard(run_id)
@@ -428,13 +778,24 @@ def _total_tokens(run: AnalyticsRun) -> int | None:
     return int(run.input_tokens or 0) + int(run.output_tokens or 0)
 
 
+def _stage_label(run: AnalyticsRun) -> str:
+    current_agent = getattr(run, "current_agent", None)
+    if run.status == "running" and current_agent:
+        return ACCESSIBLE_STAGE_LABELS.get(str(current_agent), "Running")
+    return ACCESSIBLE_STAGE_LABELS.get(str(run.status), str(run.status).title())
+
+
 def serialize_run_summary(run: AnalyticsRun) -> dict[str, Any]:
+    current_agent = getattr(run, "current_agent", None)
     return {
         "run_id": str(run.id),
         "mode": run.mode,
         "question": run.question,
         "language": run.language,
         "status": run.status,
+        "stage": run.status,
+        "current_agent": current_agent,
+        "stage_label": _stage_label(run),
         "created_by": str(run.created_by),
         "created_at": _iso(run.created_at),
         "started_at": _iso(run.started_at),
@@ -446,12 +807,30 @@ def serialize_run_summary(run: AnalyticsRun) -> dict[str, Any]:
     }
 
 
-def serialize_run_detail(run: AnalyticsRun, evidence_count: int) -> dict[str, Any]:
+def serialize_run_detail(
+    run: AnalyticsRun,
+    evidence_count: int,
+    *,
+    quality: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     error = None
     if run.status == "failed":
         error = {
             "code": run.error_code or "INTERNAL_ERROR",
             "message": run.error_message or "The analytics run failed.",
+        }
+    versions = {
+        "graph": getattr(run, "graph_version", None),
+        "agents": getattr(run, "agents_version", None),
+        "guardrails": getattr(run, "guardrails_version", None),
+        "prompt": run.prompt_version,
+        "tools": run.tools_version,
+    }
+    if quality is None and getattr(run, "quality_verdict", None):
+        quality = {
+            "verdict": run.quality_verdict,
+            "score": None,
+            "issue_count": None,
         }
     return {
         **serialize_run_summary(run),
@@ -460,9 +839,15 @@ def serialize_run_detail(run: AnalyticsRun, evidence_count: int) -> dict[str, An
         "prompt_version": run.prompt_version,
         "tools_version": run.tools_version,
         "report_schema_version": run.report_schema_version,
+        "versions": versions,
+        "quality": quality,
+        "trace_id": getattr(run, "langfuse_trace_id", None),
         "usage": {
             "steps": run.step_count,
+            "model_calls": int(getattr(run, "model_call_count", 0) or 0),
             "tool_calls": run.tool_call_count,
+            "repairs": int(getattr(run, "repair_count", 0) or 0),
+            "followups": int(getattr(run, "followup_count", 0) or 0),
             "input_tokens": run.input_tokens,
             "cached_input_tokens": run.cached_input_tokens,
             "output_tokens": run.output_tokens,
@@ -524,7 +909,7 @@ def list_runs(
     if status:
         conditions.append(AnalyticsRun.status == status)
     if created_date is not None:
-        start = datetime.combine(created_date, time.min, tzinfo=UTC)
+        start = datetime.combine(created_date, datetime_time.min, tzinfo=UTC)
         conditions.append(AnalyticsRun.created_at >= start)
         conditions.append(AnalyticsRun.created_at < start + timedelta(days=1))
 
@@ -567,6 +952,39 @@ def get_evidence_count(db: Session, run_id: uuid.UUID) -> int:
         )
         or 0
     )
+
+
+def list_run_events(
+    db: Session,
+    run_id: uuid.UUID,
+    *,
+    limit: int = 100,
+    offset: int = 0,
+) -> tuple[list[AnalyticsRunEvent], int]:
+    return list_run_event_rows(db, run_id, limit=limit, offset=offset)
+
+
+def get_run_quality(db: Session, run: AnalyticsRun) -> dict[str, Any] | None:
+    verdict = getattr(run, "quality_verdict", None)
+    if not verdict:
+        return None
+    event = db.scalar(
+        select(AnalyticsRunEvent)
+        .where(
+            AnalyticsRunEvent.run_id == run.id,
+            AnalyticsRunEvent.event_type == "quality_review",
+        )
+        .order_by(AnalyticsRunEvent.seq.desc())
+        .limit(1)
+    )
+    payload = event.payload if event is not None and isinstance(event.payload, dict) else {}
+    score = payload.get("score")
+    issue_count = payload.get("issue_count")
+    return {
+        "verdict": verdict,
+        "score": score if isinstance(score, int) else None,
+        "issue_count": issue_count if isinstance(issue_count, int) else 0,
+    }
 
 
 def list_evidence(db: Session, run_id: uuid.UUID) -> list[AnalyticsEvidence]:

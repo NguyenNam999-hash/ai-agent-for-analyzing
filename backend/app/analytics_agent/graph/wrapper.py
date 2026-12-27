@@ -86,6 +86,29 @@ class NodeRuntime:
                 decision.message or "Node execution blocked by guardrails.",
             )
 
+    def emit_event(
+        self,
+        event_type: str,
+        node_name: str,
+        *,
+        agent_name: str | None = None,
+        code: str | None = None,
+        decision: str | None = None,
+        severity: str | None = None,
+        elapsed_ms: int | None = None,
+        payload: dict[str, Any] | None = None,
+    ) -> None:
+        self._emit_event(
+            event_type,
+            node_name,
+            agent_name=agent_name,
+            code=code,
+            decision=decision,
+            severity=severity,
+            elapsed_ms=elapsed_ms,
+            payload=payload,
+        )
+
     def _emit_event(
         self,
         event_type: str,
@@ -135,6 +158,7 @@ class NodeRuntime:
             self.check_limits(state, node_name, agent_name)
             patch = dict(result or {})
             patch.setdefault("current_node", node_name)
+            patch.setdefault("graph_steps", int(state.get("graph_steps", 0) or 0) + 1)
             elapsed_ms = int((self.hooks.clock() - started) * 1000)
             self._emit_event(
                 "node_completed",

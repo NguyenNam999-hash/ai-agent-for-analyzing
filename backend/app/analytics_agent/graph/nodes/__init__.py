@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -20,6 +20,7 @@ DEFAULT_BUDGET: dict[str, Any] = {
     "model_turns": 0,
     "tool_calls": 0,
     "input_tokens": 0,
+    "cached_input_tokens": 0,
     "output_tokens": 0,
     "cost_usd": 0.0,
     "started_at": None,
@@ -41,6 +42,7 @@ class NodeDeps:
     model_configs: dict[str, AgentModelConfig] = field(default_factory=dict)
     evidence_by_id: dict[str, dict[str, Any]] = field(default_factory=dict)
     secret_values: tuple[str, ...] = ()
+    evidence_sink: Callable[[dict[str, Any]], None] | None = None
 
     def config_for(self, agent: str) -> AgentModelConfig:
         configured = self.model_configs.get(agent)
@@ -81,9 +83,11 @@ def apply_usage(budget: dict[str, Any], response: Any) -> None:
     if usage is None:
         return
     input_tokens = int(_get(usage, "input_tokens", 0) or 0)
+    cached_input_tokens = int(_get(usage, "cached_input_tokens", 0) or 0)
     output_tokens = int(_get(usage, "output_tokens", 0) or 0)
     cost_usd = float(_get(usage, "cost_usd", 0.0) or 0.0)
     budget["input_tokens"] = int(budget.get("input_tokens", 0) or 0) + input_tokens
+    budget["cached_input_tokens"] = int(budget.get("cached_input_tokens", 0) or 0) + cached_input_tokens
     budget["output_tokens"] = int(budget.get("output_tokens", 0) or 0) + output_tokens
     budget["cost_usd"] = round(float(budget.get("cost_usd", 0.0) or 0.0) + cost_usd, 8)
 
@@ -236,6 +240,8 @@ def store_evidence(
         "node_name": node_name,
     }
     deps.evidence_by_id[evidence_id] = record
+    if deps.evidence_sink is not None:
+        deps.evidence_sink(record)
     return evidence_id, record
 
 

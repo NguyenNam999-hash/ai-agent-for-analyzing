@@ -217,4 +217,242 @@ def test_analytics_disabled_returns_503(client, monkeypatch):
     token = signup_and_login(client)
     response = client.get("/api/analytics/dataset", headers=bearer(token))
     assert response.status_code == 503
-    assert response.json()["detail"]["code"] == "AGENT_DISABLED"
+    response_json = response.json()
+    assert response_json["detail"]["code"] == "AGENT_DISABLED"
+
+
+def test_dataset_architecture_v2_run_fields_quality_and_sanitized_events(client, monkeypatch):
+    import json
+
+    from app.db.models import AnalyticsEvidence, AnalyticsRunEvent, User
+    from app.db.session import SessionLocal
+    from app.analytics_agent.repository import append_run_event
+
+    _patch_analytics(monkeypatch)
+    token = signup_and_login(client)
+    headers = bearer(token)
+
+    dataset = client.get("/api/analytics/dataset", headers=headers)
+    assert dataset.status_code == 200
+    architecture = dataset.json()["architecture"]
+    assert architecture == {
+        "orchestrator": "langgraph_multi_agent",
+        "graph_version": "graph-v2",
+        "agents": ["data_analyst", "insight_generator", "report_generator", "quality_checker"],
+        "guardrails_version": "guardrails-v2",
+        "agents_version": "agents-v2",
+    }
+
+    created = client.post("/api/analytics/runs", headers=headers, json={"mode": "question", "question": "Which category leads revenue?"})
+    assert created.status_code == 202, created.text
+    assert created.json()["graph_version"] == "graph-v2"
+    run_id = created.json()["run_id"]
+
+    queued = client.get(f"/api/analytics/runs/{run_id}", headers=headers)
+    assert queued.status_code == 200
+    queued_body = queued.json()
+    assert queued_body["stage"] == "queued"
+    assert queued_body["current_agent"] is None
+    assert queued_body["stage_label"] == "Queued"
+    assert queued_body["versions"] == {
+        "graph": "graph-v2",
+        "agents": "agents-v2",
+        "guardrails": "guardrails-v2",
+        "prompt": "prompt-v2",
+        "tools": "tools-v1",
+    }
+    assert queued_body["quality"] is None
+    assert queued_body["usage"]["model_calls"] == 0
+    assert queued_body["usage"]["repairs"] == 0
+    assert queued_body["usage"]["followups"] == 0
+    assert queued_body["trace_id"] is None
+
+    with SessionLocal() as db:
+        run = analytics_service.get_run(db, __import__("uuid").UUID(run_id))
+        assert run is not None
+        run.status = "completed"
+        run.current_agent = "finalize"
+        run.model_call_count = 5
+        run.repair_count = 1
+        run.followup_count = 1
+        run.quality_verdict = "pass"
+        run.langfuse_trace_id = "trace-abc"
+        run.report_markdown = "# Report"
+        run.report_json = {"schema_version": "1.0"}
+        run.rendered_json = {"schema_version": "1.0"}
+        user = db.query(User).first()
+        assert user is not None
+        evidence = AnalyticsEvidence(
+            id=analytics_service.metadata_uuid(run.id, "ev_0001"),
+            run_id=run.id,
+            seq=1,
+            tool_name="product_preferences",
+            arguments={},
+            status="ok",
+            error_code=None,
+            sql_hash=None,
+            payload={"ok": True, "evidence_id": "ev_0001", "data": {}},
+            row_count=1,
+            truncated=False,
+            elapsed_ms=1,
+            agent_name="data_analyst",
+            node_name="data_analyst",
+        )
+        db.add(evidence)
+        append_run_event(
+            db,
+            run.id,
+            {
+                "event_type": "quality_review",
+                "node_name": "quality_checker",
+                "agent_name": "quality_checker",
+                "payload": {"verdict": "pass", "score": 92, "issue_count": 0},
+            },
+        )
+        append_run_event(
+            db,
+            run.id,
+            {
+                "event_type": "guardrail_decision",
+                "node_name": "data_analyst",
+                "agent_name": "data_analyst",
+                "code": "SQL_POLICY_VIOLATION",
+                "decision": "repair",
+                "severity": "error",
+                "payload": {
+                    "prompt": "hidden prompt",
+                    "reasoning_content": "internal reasoning",
+                    "site_url": "postgresql://user:password@localhost:5432/app",
+                    "key": "sk-abcdefghijklmnop",
+                    "boundary": "tool_pre",
+                },
+            },
+        )
+        raw_event = AnalyticsRunEvent(
+            id=__import__("uuid").uuid4(),
+            run_id=run.id,
+            seq=3,
+            event_type="node_completed",
+            node_name="data_analyst",
+            agent_name="data_analyst",
+            code=None,
+            decision=None,
+            severity=None,
+            payload={"prompt": "raw prompt", "reasoning_content": "hidden chain of thought"},
+            elapsed_ms=3,
+        )
+        db.add(raw_event)
+        db.commit()
+        evidence_id = "ev_0001"
+
+    detail = client.get(f"/api/analytics/runs/{run_id}", headers=headers)
+    assert detail.status_code == 200
+    body = detail.json()
+    assert body["stage"] == "completed"
+    assert body["current_agent"] == "finalize"
+    assert body["stage_label"] == "Completed"
+    assert body["quality"] == {"verdict": "pass", "score": 92, "issue_count": 0}
+    assert body["usage"]["model_calls"] == 5
+    assert body["usage"]["repairs"] == 1
+    assert body["usage"]["followups"] == 1
+    assert body["trace_id"] == "trace-abc"
+
+    evidence_meta = client.get(f"/api/analytics/runs/{run_id}/evidence", headers=headers)
+    assert evidence_meta.status_code == 200
+    meta = evidence_meta.json()["items"][0]
+    assert meta["agent_name"] == "data_analyst"
+    assert meta["node_name"] == "data_analyst"
+    evidence_detail = client.get(
+        f"/api/analytics/runs/{run_id}/evidence/{evidence_id}", headers=headers
+    )
+    assert evidence_detail.status_code == 200
+    assert evidence_detail.json()["agent_name"] == "data_analyst"
+    assert evidence_detail.json()["node_name"] == "data_analyst"
+
+    assert client.get(f"/api/analytics/runs/{run_id}/events").status_code == 401
+    events = client.get(f"/api/analytics/runs/{run_id}/events", headers=headers)
+    assert events.status_code == 200
+    events_body = events.json()
+    assert events_body["total"] == 3
+    assert events_body["limit"] == 100
+    assert events_body["offset"] == 0
+    assert [item["seq"] for item in events_body["items"]] == [1, 2, 3]
+    assert events_body["items"][0]["event_type"] == "quality_review"
+    assert events_body["items"][1]["payload"]["boundary"] == "tool_pre"
+    raw_serialized = json.dumps(events_body)
+    assert "hidden prompt" not in raw_serialized
+    assert "internal reasoning" not in raw_serialized
+    assert "hidden chain of thought" not in raw_serialized
+    assert "postgresql://" not in raw_serialized
+    assert "sk-abcdefghijklmnop" not in raw_serialized
+    assert "prompt" not in raw_serialized
+    assert "reasoning_content" not in raw_serialized
+
+    page = client.get(f"/api/analytics/runs/{run_id}/events", params={"limit": 1, "offset": 1}, headers=headers)
+    assert page.status_code == 200
+    assert page.json()["total"] == 3
+    assert page.json()["limit"] == 1
+    assert page.json()["offset"] == 1
+    assert [item["seq"] for item in page.json()["items"]] == [2]
+    assert client.get(f"/api/analytics/runs/{__import__('uuid').uuid4()}/events", headers=headers).status_code == 404
+
+
+def test_v1_run_rows_remain_readable_exportable_and_have_empty_events(client, monkeypatch):
+    import uuid
+    from datetime import UTC, datetime
+
+    from app.db.models import AnalyticsRun, User
+    from app.db.session import SessionLocal
+
+    _patch_analytics(monkeypatch)
+    token = signup_and_login(client)
+    headers = bearer(token)
+    with SessionLocal() as db:
+        user = db.query(User).first()
+        assert user is not None
+        legacy = AnalyticsRun(
+            id=uuid.uuid4(),
+            created_by=user.id,
+            mode="question",
+            question="Legacy question",
+            language="en",
+            status="completed",
+            dataset_version="retail_vn_online_retail_ii@1.0.0",
+            model_provider="opencode-go",
+            model_id="deepseek-v4.1-flash",
+            model_variant="low",
+            prompt_version="prompt-v1",
+            tools_version="tools-v1",
+            report_schema_version="1.0",
+            step_count=2,
+            tool_call_count=1,
+            input_tokens=10,
+            cached_input_tokens=0,
+            output_tokens=5,
+            cost_usd=0,
+            report_markdown="# Legacy report",
+            created_at=datetime.now(UTC),
+            finished_at=datetime.now(UTC),
+        )
+        db.add(legacy)
+        db.commit()
+        legacy_id = str(legacy.id)
+
+    detail = client.get(f"/api/analytics/runs/{legacy_id}", headers=headers)
+    assert detail.status_code == 200
+    body = detail.json()
+    assert body["stage"] == "completed"
+    assert body["current_agent"] is None
+    assert body["versions"]["graph"] is None
+    assert body["versions"]["agents"] is None
+    assert body["versions"]["guardrails"] is None
+    assert body["quality"] is None
+    assert body["usage"]["model_calls"] == 0
+    assert body["trace_id"] is None
+    export = client.get(f"/api/analytics/runs/{legacy_id}/export?format=markdown", headers=headers)
+    assert export.status_code == 200
+    assert export.text == "# Legacy report"
+    events = client.get(f"/api/analytics/runs/{legacy_id}/events", headers=headers)
+    assert events.status_code == 200
+    assert events.json()["items"] == []
+    assert events.json()["total"] == 0

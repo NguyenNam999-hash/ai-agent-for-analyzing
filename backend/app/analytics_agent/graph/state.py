@@ -58,6 +58,7 @@ class GraphState(TypedDict, total=False):
     budget: dict[str, Any]
     plan: dict[str, Any]
     evidence_refs: Annotated[list[str], merge_evidence_refs]
+    graph_steps: int
     current_node: str
     analysis: dict[str, Any] | None
     insights: dict[str, Any] | None

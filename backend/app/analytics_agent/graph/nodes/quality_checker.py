@@ -70,8 +70,21 @@ def make_quality_checker_node(deps: NodeDeps):
             )
             if decision.decision == "allow":
                 verdict = parsed.get("verdict") if isinstance(parsed, dict) else getattr(parsed, "verdict", None)
+                score = parsed.get("score") if isinstance(parsed, dict) else getattr(parsed, "score", None)
+                issues = parsed.get("issues") if isinstance(parsed, dict) else getattr(parsed, "issues", None)
+                issue_count = len(issues) if isinstance(issues, list) else 0
                 if verdict in ("revise", "block"):
                     budget["repair_count"] = int(budget.get("repair_count", 0) or 0) + 1
+                deps.runtime.emit_event(
+                    "quality_review",
+                    "quality_checker",
+                    agent_name="quality_checker",
+                    payload={
+                        "verdict": verdict,
+                        "score": score,
+                        "issue_count": issue_count,
+                    },
+                )
                 return {"quality_review": parsed, "budget": budget}
             if decision.decision == "block":
                 raise RunFailure(

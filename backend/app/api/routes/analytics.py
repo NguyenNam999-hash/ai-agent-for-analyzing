@@ -51,6 +51,7 @@ def create_run(
         "run_id": str(run.id),
         "status": run.status,
         "created_at": analytics_service._iso(run.created_at),
+        "graph_version": run.graph_version,
     }
 
 
@@ -92,7 +93,26 @@ def get_run(
 ) -> dict:
     run = _run_or_404(db, run_id)
     evidence_count = analytics_service.get_evidence_count(db, run_id)
-    return analytics_service.serialize_run_detail(run, evidence_count)
+    quality = analytics_service.get_run_quality(db, run)
+    return analytics_service.serialize_run_detail(run, evidence_count, quality=quality)
+
+
+@router.get("/runs/{run_id}/events")
+def list_run_events(
+    run_id: uuid.UUID,
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("analytics:read")),
+) -> dict:
+    _run_or_404(db, run_id)
+    rows, total = analytics_service.list_run_events(db, run_id, limit=limit, offset=offset)
+    return {
+        "items": [analytics_service.serialize_run_event(row) for row in rows],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
 
 
 @router.get("/runs/{run_id}/evidence")
