@@ -9,6 +9,7 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Spinner } from '../components/ui/Spinner';
+import { useI18n } from '../i18n';
 import { formatCount, formatElapsed, formatUsd } from '../utils/format';
 
 const PAGE_SIZE = 20;
@@ -52,6 +53,7 @@ function formatOptionalUsd(value: number | null | undefined): string {
 }
 
 export function ReportsPage() {
+  const { t } = useI18n();
   const [items, setItems] = useState<RunSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [statusFilter, setStatusFilter] = useState('');
@@ -167,7 +169,7 @@ export function ReportsPage() {
     <div className="page reports-page">
       <PageHeader
         eyebrow="Analysis history"
-        title="Reports"
+        title={t('menu.reports')}
         description="Saved evidence-backed analyses. Open a report to review findings, charts and evidence, or export Markdown."
         actions={
           <Button variant="secondary" icon={<RefreshCw size={17} aria-hidden="true" />} onClick={refresh} loading={loading}>

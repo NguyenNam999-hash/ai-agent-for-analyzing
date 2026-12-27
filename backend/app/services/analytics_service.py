@@ -270,10 +270,8 @@ def _persist_evidence(run_id: str, record: dict[str, Any]) -> None:
         run = db.get(AnalyticsRun, uuid.UUID(run_id))
         if not run or run.status != "running":
             return
-        try:
-            evidence_uuid = uuid.UUID(str(record["id"])) if len(str(record["id"])) == 36 else metadata_uuid(str(record["id"]))
-        except Exception:
-            evidence_uuid = metadata_uuid(str(record["id"]))
+        run_uuid = uuid.UUID(run_id)
+        evidence_uuid = metadata_uuid(run_uuid, str(record["id"]))
         evidence = AnalyticsEvidence(
             id=evidence_uuid,
             run_id=uuid.UUID(run_id),
@@ -293,8 +291,8 @@ def _persist_evidence(run_id: str, record: dict[str, Any]) -> None:
         db.commit()
 
 
-def metadata_uuid(evidence_id: str) -> uuid.UUID:
-    return uuid.uuid5(uuid.NAMESPACE_URL, f"retail-vn-evidence:{evidence_id}")
+def metadata_uuid(run_id: uuid.UUID | str, evidence_id: str) -> uuid.UUID:
+    return uuid.uuid5(uuid.NAMESPACE_URL, f"retail-vn-evidence:{run_id}:{evidence_id}")
 
 
 def _update_progress(run_id: str, progress: dict[str, Any]) -> None:
@@ -569,10 +567,14 @@ def list_evidence(db: Session, run_id: uuid.UUID) -> list[AnalyticsEvidence]:
 
 
 def get_evidence(db: Session, run_id: uuid.UUID, evidence_id: str) -> AnalyticsEvidence | None:
-    evidence_uuid = metadata_uuid(evidence_id)
-    row = db.get(AnalyticsEvidence, evidence_uuid)
-    if row is None or row.run_id != run_id:
-        return None
+    run_uuid = uuid.UUID(str(run_id))
+    row = db.get(AnalyticsEvidence, metadata_uuid(run_uuid, evidence_id))
+    if row is None or row.run_id != run_uuid:
+        legacy_uuid = uuid.uuid5(uuid.NAMESPACE_URL, f"retail-vn-evidence:{evidence_id}")
+        legacy = db.get(AnalyticsEvidence, legacy_uuid)
+        if legacy is None or legacy.run_id != run_uuid:
+            return None
+        row = legacy
     return row
 
 

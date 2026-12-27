@@ -165,6 +165,52 @@ def test_run_summary_handles_missing_metrics():
     assert priced_summary["cost_usd"] == 0.0042
 
 
+def test_evidence_ids_are_unique_across_runs(client, monkeypatch):
+    from app.db.models import User
+    from app.db.session import SessionLocal
+    from app.services import analytics_service
+
+    fake_settings = _fake_settings().model_copy(update={"agent_max_active_runs_per_user": 5})
+    monkeypatch.setattr(analytics_service, "get_settings", lambda: fake_settings)
+    monkeypatch.setattr(
+        analytics_service,
+        "check_dataset_ready",
+        lambda settings=None: {"dataset_version": "retail_vn_online_retail_ii@1.0.0"},
+    )
+    signup_and_login(client)
+    with SessionLocal() as db:
+        user = db.query(User).first()
+        run_a = analytics_service.create_run(db, user, mode="question", question="First", language="en")
+        run_b = analytics_service.create_run(db, user, mode="question", question="Second", language="en")
+        run_a_id, run_b_id = run_a.id, run_b.id
+        for run in (run_a, run_b):
+            run.status = "running"
+        db.commit()
+
+    record = {
+        "id": "ev_0001",
+        "seq": 1,
+        "tool_name": "run_sql",
+        "arguments": {"sql": "SELECT 1"},
+        "status": "ok",
+        "error_code": None,
+        "sql_hash": None,
+        "payload": {"ok": True, "evidence_id": "ev_0001", "data": {"rows": [[1]]}},
+        "row_count": 1,
+        "truncated": False,
+        "elapsed_ms": 1,
+    }
+    analytics_service._persist_evidence(str(run_a_id), record)
+    analytics_service._persist_evidence(str(run_b_id), record)
+
+    with SessionLocal() as db:
+        evidence_a = analytics_service.get_evidence(db, run_a_id, "ev_0001")
+        evidence_b = analytics_service.get_evidence(db, run_b_id, "ev_0001")
+        assert evidence_a is not None and evidence_a.run_id == run_a_id
+        assert evidence_b is not None and evidence_b.run_id == run_b_id
+        assert evidence_a.id != evidence_b.id
+
+
 def test_analytics_disabled_returns_503(client, monkeypatch):
     fake_settings = _fake_settings().model_copy(update={"agent_enabled": False})
     monkeypatch.setattr(analytics_service, "get_settings", lambda: fake_settings)

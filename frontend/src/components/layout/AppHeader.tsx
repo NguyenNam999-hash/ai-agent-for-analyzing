@@ -1,10 +1,19 @@
-import { ChevronDown, LogOut, Menu, Moon, Sun, UserRound } from 'lucide-react';
+import { ChevronDown, Languages, LogOut, Menu, Moon, Sun, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
-import { pageLabelForPath } from '../../routes/navigation';
+import { useI18n, type Language } from '../../i18n';
+import { pageLabelKeyForPath } from '../../routes/navigation';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Avatar } from '../ui/Avatar';
+
+const LANGUAGE_OPTIONS: Array<{
+  code: Language;
+  labelKey: 'menu.language.en' | 'menu.language.vn';
+}> = [
+  { code: 'en', labelKey: 'menu.language.en' },
+  { code: 'vn', labelKey: 'menu.language.vn' },
+];
 
 interface AppHeaderProps {
   onOpenSidebar: () => void;
@@ -13,6 +22,7 @@ interface AppHeaderProps {
 
 export function AppHeader({ onOpenSidebar, sidebarOpen }: AppHeaderProps) {
   const { user, logout } = useAuth();
+  const { language, setLanguage, t } = useI18n();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -67,7 +77,7 @@ export function AppHeader({ onOpenSidebar, sidebarOpen }: AppHeaderProps) {
 
   const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [],
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)') ?? [],
     );
     if (items.length === 0) return;
     const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
@@ -125,7 +135,7 @@ export function AppHeader({ onOpenSidebar, sidebarOpen }: AppHeaderProps) {
           <span className="app-header__crumb-separator" aria-hidden="true">
             /
           </span>
-          <span className="app-header__crumb-current">{pageLabelForPath(location.pathname)}</span>
+          <span className="app-header__crumb-current">{t(pageLabelKeyForPath(location.pathname))}</span>
         </div>
       </div>
 
@@ -141,7 +151,7 @@ export function AppHeader({ onOpenSidebar, sidebarOpen }: AppHeaderProps) {
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               aria-controls="account-menu"
-              aria-label={`Account menu for ${user.username}`}
+              aria-label={t('menu.forUser', { username: user.username })}
             >
               <Avatar username={user.username} size="md" />
               <span className="avatar-button__chevron" aria-hidden="true">
@@ -159,7 +169,7 @@ export function AppHeader({ onOpenSidebar, sidebarOpen }: AppHeaderProps) {
               id="account-menu"
               className="account-menu"
               role="menu"
-              aria-label="Account menu"
+              aria-label={t('menu.label')}
               onKeyDown={handleMenuKeyDown}
             >
               <div className="account-menu__identity">
@@ -178,8 +188,34 @@ export function AppHeader({ onOpenSidebar, sidebarOpen }: AppHeaderProps) {
                 onClick={goToAccount}
               >
                 <UserRound size={18} aria-hidden="true" />
-                <span>Account settings</span>
+                <span>{t('menu.account')}</span>
               </button>
+              <div className="account-menu__divider" role="separator" />
+              <div
+                className="account-menu__languages"
+                role="group"
+                aria-labelledby="account-menu-languages-label"
+              >
+                <span id="account-menu-languages-label" className="account-menu__languages-label">
+                  <Languages size={18} aria-hidden="true" />
+                  <span>{t('menu.languages')}</span>
+                </span>
+                <div className="account-menu__language-options">
+                  {LANGUAGE_OPTIONS.map((option) => (
+                    <button
+                      key={option.code}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={language === option.code}
+                      className={`account-menu__language ${language === option.code ? 'is-active' : ''}`.trim()}
+                      onClick={() => setLanguage(option.code)}
+                    >
+                      {t(option.labelKey)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="account-menu__divider" role="separator" />
               <button
                 type="button"
                 role="menuitem"
@@ -188,7 +224,7 @@ export function AppHeader({ onOpenSidebar, sidebarOpen }: AppHeaderProps) {
                 disabled={loggingOut}
               >
                 <LogOut size={18} aria-hidden="true" />
-                <span>{loggingOut ? 'Logging out…' : 'Logout'}</span>
+                <span>{loggingOut ? t('menu.loggingOut') : t('menu.logout')}</span>
               </button>
             </div>
           ) : null}

@@ -14,27 +14,34 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { Card } from '../components/ui/Card';
 import { PageHeader } from '../components/ui/PageHeader';
+import { useI18n, type TranslationKey } from '../i18n';
 import { roleLabel } from '../utils/user';
 
-const UPCOMING = [
+const UPCOMING: Array<{
+  to: string;
+  titleKey: TranslationKey;
+  descriptionKey: TranslationKey;
+  icon: typeof ChartColumn;
+  placeholder: boolean;
+}> = [
   {
     to: '/analytics',
-    title: 'Analytics',
-    text: 'Run the six-goal AI analysis and inspect evidence-backed findings.',
+    titleKey: 'menu.analytics',
+    descriptionKey: 'dashboard.modules.analytics.description',
     icon: ChartColumn,
     placeholder: false,
   },
   {
     to: '/reports',
-    title: 'Reports',
-    text: 'Review saved analysis reports and export Markdown.',
+    titleKey: 'menu.reports',
+    descriptionKey: 'dashboard.modules.reports.description',
     icon: FileText,
     placeholder: false,
   },
   {
     to: '/settings',
-    title: 'Settings',
-    text: 'Workspace preferences, ready for real configuration.',
+    titleKey: 'menu.settings',
+    descriptionKey: 'dashboard.modules.settings.description',
     icon: Settings,
     placeholder: true,
   },
@@ -42,6 +49,7 @@ const UPCOMING = [
 
 export function DashboardPage() {
   const { user } = useAuth();
+  const { t } = useI18n();
   if (!user) return null;
 
   const today = new Intl.DateTimeFormat(undefined, {
@@ -50,32 +58,38 @@ export function DashboardPage() {
     day: 'numeric',
   }).format(new Date());
 
+  const roleKeyByRole: Record<string, TranslationKey> = {
+    admin: 'role.admin',
+    manager: 'role.manager',
+  };
+  const roleKey = roleKeyByRole[user.role];
+
   const facts = [
     {
-      label: 'Access level',
-      value: roleLabel(user.role),
-      note: 'Both template roles share the same workspace permissions.',
+      labelKey: 'dashboard.accessLevel.label' as const,
+      value: roleKey ? t(roleKey) : roleLabel(user.role),
+      noteKey: 'dashboard.accessLevel.note' as const,
       icon: ShieldCheck,
       tone: 'forest',
     },
     {
-      label: 'Session security',
-      value: 'Memory-only',
-      note: 'Access tokens stay in memory; refresh tokens live in HttpOnly cookies.',
+      labelKey: 'dashboard.sessionSecurity.label' as const,
+      value: t('dashboard.sessionSecurity.value'),
+      noteKey: 'dashboard.sessionSecurity.note' as const,
       icon: KeyRound,
       tone: 'accent',
     },
     {
-      label: 'Workspace routes',
-      value: '4 pages',
-      note: 'Dashboard, live analytics, saved reports, and one placeholder settings page.',
+      labelKey: 'dashboard.workspaceRoutes.label' as const,
+      value: t('dashboard.workspaceRoutes.value'),
+      noteKey: 'dashboard.workspaceRoutes.note' as const,
       icon: LayoutGrid,
       tone: 'blue',
     },
     {
-      label: 'Layout',
-      value: 'Responsive',
-      note: 'Header, collapsible sidebar, and mobile drawer are ready for more pages.',
+      labelKey: 'dashboard.layout.label' as const,
+      value: t('dashboard.layout.value'),
+      noteKey: 'dashboard.layout.note' as const,
       icon: Layers,
       tone: 'sand',
     },
@@ -84,13 +98,13 @@ export function DashboardPage() {
   return (
     <div className="page dashboard-page">
       <PageHeader
-        eyebrow={`Overview · ${today}`}
-        title={`Welcome back, ${user.username}!`}
-        description="Your workspace is ready. Here is what the starter template gives you — and where to go next."
+        eyebrow={t('dashboard.overview', { date: today })}
+        title={t('page.dashboard', { username: user.username })}
+        description={t('dashboard.description')}
         actions={
           <Link to="/account" className="btn btn--secondary btn--md">
             <UserRound size={17} aria-hidden="true" />
-            <span>Account settings</span>
+            <span>{t('menu.account')}</span>
           </Link>
         }
       />
@@ -99,11 +113,9 @@ export function DashboardPage() {
         <div className="section-heading">
           <div>
             <h2 id="snapshot-heading" className="section-heading__title">
-              Workspace snapshot
+              {t('dashboard.snapshot.title')}
             </h2>
-            <p className="section-heading__subtitle">
-              Live facts about this template — not business metrics.
-            </p>
+            <p className="section-heading__subtitle">{t('dashboard.snapshot.subtitle')}</p>
           </div>
         </div>
 
@@ -111,15 +123,15 @@ export function DashboardPage() {
           {facts.map((fact) => {
             const Icon = fact.icon;
             return (
-              <Card key={fact.label} className="fact-card">
+              <Card key={fact.labelKey} className="fact-card">
                 <div className="fact-card__top">
                   <span className={`icon-tile icon-tile--${fact.tone}`} aria-hidden="true">
                     <Icon size={19} />
                   </span>
-                  <span className="fact-card__label">{fact.label}</span>
+                  <span className="fact-card__label">{t(fact.labelKey)}</span>
                 </div>
                 <p className="fact-card__value">{fact.value}</p>
-                <p className="fact-card__note">{fact.note}</p>
+                <p className="fact-card__note">{t(fact.noteKey)}</p>
               </Card>
             );
           })}
@@ -130,35 +142,36 @@ export function DashboardPage() {
         <Card className="start-panel" padding="lg">
           <div className="panel-heading">
             <div>
-              <p className="eyebrow">Getting started</p>
-              <h2 className="panel-title">Make this workspace yours</h2>
+              <p className="eyebrow">{t('dashboard.gettingStarted.eyebrow')}</p>
+              <h2 className="panel-title">{t('dashboard.gettingStarted.title')}</h2>
             </div>
-            <span className="pill pill--accent">3 steps</span>
+            <span className="pill pill--accent">{t('dashboard.gettingStarted.steps')}</span>
           </div>
 
           <ol className="start-steps">
             <li>
               <span className="start-steps__number">01</span>
               <div className="start-steps__copy">
-                <h3>Check your account</h3>
-                <p>Review the profile returned by the API, then rotate your password from Account settings.</p>
+                <h3>{t('dashboard.gettingStarted.step1.title')}</h3>
+                <p>{t('dashboard.gettingStarted.step1.description')}</p>
                 <Link to="/account" className="text-link">
-                  Open Account settings <ArrowUpRight size={15} aria-hidden="true" />
+                  {t('dashboard.gettingStarted.step1.link', { account: t('menu.account') })}{' '}
+                  <ArrowUpRight size={15} aria-hidden="true" />
                 </Link>
               </div>
             </li>
             <li>
               <span className="start-steps__number">02</span>
               <div className="start-steps__copy">
-                <h3>Try the shell</h3>
-                <p>Collapse the sidebar, switch the theme, open the avatar menu, or resize down to the mobile drawer.</p>
+                <h3>{t('dashboard.gettingStarted.step2.title')}</h3>
+                <p>{t('dashboard.gettingStarted.step2.description')}</p>
               </div>
             </li>
             <li>
               <span className="start-steps__number">03</span>
               <div className="start-steps__copy">
-                <h3>Build your first module</h3>
-                <p>Add a protected route, an API endpoint, and a card backed by real data. The placeholder pages show where to start.</p>
+                <h3>{t('dashboard.gettingStarted.step3.title')}</h3>
+                <p>{t('dashboard.gettingStarted.step3.description')}</p>
               </div>
             </li>
           </ol>
@@ -167,8 +180,8 @@ export function DashboardPage() {
         <Card className="upcoming-panel" padding="lg">
           <div className="panel-heading">
             <div>
-              <p className="eyebrow">Workspace modules</p>
-              <h2 className="panel-title">Analytics tools</h2>
+              <p className="eyebrow">{t('dashboard.modules.eyebrow')}</p>
+              <h2 className="panel-title">{t('dashboard.modules.title')}</h2>
             </div>
           </div>
           <ul className="upcoming-list">
@@ -182,10 +195,12 @@ export function DashboardPage() {
                     </span>
                     <span className="upcoming-row__copy">
                       <span className="upcoming-row__title">
-                        {item.title}
-                        {item.placeholder ? <span className="pill pill--muted">Placeholder</span> : null}
+                        {t(item.titleKey)}
+                        {item.placeholder ? (
+                          <span className="pill pill--muted">{t('dashboard.modules.placeholder')}</span>
+                        ) : null}
                       </span>
-                      <span className="upcoming-row__text">{item.text}</span>
+                      <span className="upcoming-row__text">{t(item.descriptionKey)}</span>
                     </span>
                     <ArrowRight size={17} className="upcoming-row__arrow" aria-hidden="true" />
                   </Link>
@@ -193,9 +208,7 @@ export function DashboardPage() {
               );
             })}
           </ul>
-          <p className="panel-footnote">
-            Analytics and Reports are backed by the retail_vn benchmark. Settings remains a placeholder until needed.
-          </p>
+          <p className="panel-footnote">{t('dashboard.modules.footnote')}</p>
         </Card>
       </div>
     </div>

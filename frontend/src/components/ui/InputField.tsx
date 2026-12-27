@@ -1,5 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { useId, useState } from 'react';
+import { useI18n } from '../../i18n';
 
 interface InputFieldProps {
   label: string;
@@ -40,6 +41,7 @@ export function InputField({
   inputMode,
   spellCheck = false,
 }: InputFieldProps) {
+  const { t } = useI18n();
   const generatedId = useId();
   const fieldId = id ?? generatedId;
   const errorId = `${fieldId}-error`;
@@ -80,7 +82,11 @@ export function InputField({
             type="button"
             className="field__reveal"
             onClick={() => setRevealed((current) => !current)}
-            aria-label={revealed ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+            aria-label={
+              revealed
+                ? t('form.hideField', { label: label.toLowerCase() })
+                : t('form.showField', { label: label.toLowerCase() })
+            }
             aria-pressed={revealed}
             disabled={disabled}
           >

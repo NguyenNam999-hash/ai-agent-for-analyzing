@@ -2,15 +2,17 @@ import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Card } from '../components/ui/Card';
 import { PageHeader } from '../components/ui/PageHeader';
+import { useI18n } from '../i18n';
 import { PLACEHOLDER_MODULES } from '../routes/navigation';
 
 export function PlaceholderPage({ moduleKey }: { moduleKey: keyof typeof PLACEHOLDER_MODULES }) {
   const module = PLACEHOLDER_MODULES[moduleKey];
+  const { t } = useI18n();
   const Icon = module.icon;
 
   return (
     <div className="page">
-      <PageHeader eyebrow={module.eyebrow} title={module.title} description={module.description} />
+      <PageHeader eyebrow={module.eyebrow} title={t(module.titleKey)} description={module.description} />
 
       <Card className="placeholder-card" padding="lg">
         <div className="placeholder-card__art" aria-hidden="true">

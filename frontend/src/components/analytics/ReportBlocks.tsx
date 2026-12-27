@@ -1,4 +1,5 @@
 import type { ChartBlock, ReportBlock, TableBlock } from '../../api/types';
+import { useI18n } from '../../i18n';
 
 const numberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 const compactFormatter = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
@@ -11,6 +12,7 @@ function formatValue(value: unknown): string {
 }
 
 function TableBlockView({ block }: { block: TableBlock }) {
+  const { t } = useI18n();
   return (
     <figure className="report-block report-table">
       <figcaption>{block.title}</figcaption>
@@ -36,19 +38,26 @@ function TableBlockView({ block }: { block: TableBlock }) {
           </tbody>
         </table>
       </div>
-      {block.rows.length > 50 ? <p className="report-block__note">Showing first 50 rows.</p> : null}
+      {block.rows.length > 50 ? (
+        <p className="report-block__note">{t('analytics.report.showingFirstRows')}</p>
+      ) : null}
     </figure>
   );
 }
 
 function HorizontalBars({ block }: { block: ChartBlock }) {
+  const { t } = useI18n();
   const series = block.series[0];
   const labels = block.labels;
   const values = series?.values ?? [];
   const numeric = values.filter((value): value is number => typeof value === 'number');
   const maxValue = Math.max(...numeric.map((value) => Math.abs(value)), 0);
   return (
-    <div className="hbar-list" role="img" aria-label={`${block.title} horizontal bar chart`}>
+    <div
+      className="hbar-list"
+      role="img"
+      aria-label={t('analytics.report.horizontalBarAria', { title: block.title })}
+    >
       {labels.slice(0, 20).map((label, index) => {
         const value = values[index];
         const width = typeof value === 'number' && maxValue > 0 ? Math.max(2, (Math.abs(value) / maxValue) * 100) : 0;
@@ -67,6 +76,7 @@ function HorizontalBars({ block }: { block: ChartBlock }) {
 }
 
 function LineChart({ block }: { block: ChartBlock }) {
+  const { t } = useI18n();
   const labels = block.labels.slice(0, 60);
   const series = block.series.slice(0, 3).map((item) => ({
     name: item.name,
@@ -86,7 +96,11 @@ function LineChart({ block }: { block: ChartBlock }) {
     padding.top + (1 - (value - minValue) / (maxValue - minValue || 1)) * innerH;
   const colors = ['var(--accent)', 'var(--forest)', 'var(--info)'];
   return (
-    <div className="line-chart" role="img" aria-label={`${block.title} line chart`}>
+    <div
+      className="line-chart"
+      role="img"
+      aria-label={t('analytics.report.lineChartAria', { title: block.title })}
+    >
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
         <line x1={padding.left} y1={padding.top + innerH} x2={width - padding.right} y2={padding.top + innerH} className="line-chart__axis" />
         <line x1={padding.left} y1={padding.top} x2={padding.left} y2={padding.top + innerH} className="line-chart__axis" />
@@ -135,6 +149,7 @@ function LineChart({ block }: { block: ChartBlock }) {
 }
 
 function ChartBlockView({ block }: { block: ChartBlock }) {
+  const { t } = useI18n();
   const fallbackRows = block.labels.slice(0, 20).map((label, index) => ({
     label,
     values: block.series.map((item) => formatValue(item.values[index])),
@@ -144,12 +159,12 @@ function ChartBlockView({ block }: { block: ChartBlock }) {
       <figcaption>{block.title}</figcaption>
       {block.chart_type === 'line' ? <LineChart block={block} /> : <HorizontalBars block={block} />}
       <details className="chart-table-fallback">
-        <summary>View chart data table</summary>
+        <summary>{t('analytics.report.viewChartData')}</summary>
         <div className="report-table__scroll">
           <table>
             <thead>
               <tr>
-                <th scope="col">Label</th>
+                <th scope="col">{t('analytics.report.chartColumnLabel')}</th>
                 {block.series.map((item) => (
                   <th key={item.name} scope="col">
                     {item.name}

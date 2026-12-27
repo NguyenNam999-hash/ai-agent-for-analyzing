@@ -9,4 +9,5 @@ afterEach(() => {
   window.sessionStorage.clear();
   document.documentElement.dataset.theme = 'light';
   document.documentElement.style.colorScheme = '';
+  document.documentElement.lang = 'en';
 });

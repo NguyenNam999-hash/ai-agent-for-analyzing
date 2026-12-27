@@ -1,5 +1,6 @@
 import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
+import { useI18n } from '../../i18n';
 import { NAV_ITEMS, type NavItem } from '../../routes/navigation';
 import { Logo } from '../ui/Logo';
 
@@ -19,24 +20,27 @@ function SidebarLink({
   collapsed: boolean;
   onNavigate: () => void;
 }) {
+  const { t } = useI18n();
   const Icon = item.icon;
+  const label = t(item.labelKey);
   return (
     <NavLink
       to={item.to}
       end
-      title={collapsed ? item.label : undefined}
-      aria-label={collapsed ? item.label : undefined}
+      title={collapsed ? label : undefined}
+      aria-label={collapsed ? label : undefined}
       onClick={onNavigate}
       className={({ isActive }) => `sidebar__link ${isActive ? 'is-active' : ''}`}
     >
       <Icon size={19} strokeWidth={1.9} aria-hidden="true" className="sidebar__icon" />
-      <span className="sidebar__link-label">{item.label}</span>
-      {item.placeholder && !collapsed ? <span className="sidebar__badge">Soon</span> : null}
+      <span className="sidebar__link-label">{label}</span>
+      {item.placeholder && !collapsed ? <span className="sidebar__badge">{t('menu.soon')}</span> : null}
     </NavLink>
   );
 }
 
 export function AppSidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobile }: AppSidebarProps) {
+  const { t } = useI18n();
   const workspaceItems = NAV_ITEMS.filter((item) => item.section === 'workspace');
   const moduleItems = NAV_ITEMS.filter((item) => item.section === 'modules');
 
@@ -80,7 +84,9 @@ export function AppSidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMo
       </div>
 
       <nav className="sidebar__nav" aria-label="Main navigation">
-        <p className="sidebar__label">{collapsed ? <span className="sr-only">Workspace</span> : 'Workspace'}</p>
+        <p className="sidebar__label">
+          {collapsed ? <span className="sr-only">{t('menu.workspace')}</span> : t('menu.workspace')}
+        </p>
         <ul className="sidebar__list">
           {workspaceItems.map((item) => (
             <li key={item.to}>
@@ -90,7 +96,7 @@ export function AppSidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMo
         </ul>
 
         <p className="sidebar__label sidebar__label--spaced">
-          {collapsed ? <span className="sr-only">Modules</span> : 'Modules'}
+          {collapsed ? <span className="sr-only">{t('menu.modules')}</span> : t('menu.modules')}
         </p>
         <ul className="sidebar__list">
           {moduleItems.map((item) => (

@@ -1,22 +1,23 @@
 import { ChartColumn, FileText, LayoutDashboard, Settings, type LucideIcon } from 'lucide-react';
+import type { TranslationKey } from '../i18n';
 
 export interface NavItem {
   to: string;
-  label: string;
+  labelKey: TranslationKey;
   icon: LucideIcon;
   placeholder?: boolean;
   section: 'workspace' | 'modules';
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, section: 'workspace' },
-  { to: '/analytics', label: 'Analytics', icon: ChartColumn, section: 'modules' },
-  { to: '/reports', label: 'Reports', icon: FileText, section: 'modules' },
-  { to: '/settings', label: 'Settings', icon: Settings, placeholder: true, section: 'modules' },
+  { to: '/dashboard', labelKey: 'menu.dashboard', icon: LayoutDashboard, section: 'workspace' },
+  { to: '/analytics', labelKey: 'menu.analytics', icon: ChartColumn, section: 'modules' },
+  { to: '/reports', labelKey: 'menu.reports', icon: FileText, section: 'modules' },
+  { to: '/settings', labelKey: 'menu.settings', icon: Settings, placeholder: true, section: 'modules' },
 ];
 
 export interface PlaceholderModule {
-  title: string;
+  titleKey: TranslationKey;
   eyebrow: string;
   description: string;
   icon: LucideIcon;
@@ -25,21 +26,21 @@ export interface PlaceholderModule {
 
 export const PLACEHOLDER_MODULES: Record<'analytics' | 'reports' | 'settings', PlaceholderModule> = {
   analytics: {
-    title: 'Analytics',
+    titleKey: 'menu.analytics',
     eyebrow: 'Module placeholder',
     description: 'A reserved space for the charts and trends your product will measure.',
     icon: ChartColumn,
     note: 'This route is intentionally empty. Add real data sources and widgets when the feature is defined — no sample metrics live here.',
   },
   reports: {
-    title: 'Reports',
+    titleKey: 'menu.reports',
     eyebrow: 'Module placeholder',
     description: 'A reserved space for exports, scheduled summaries, and shareable reports.',
     icon: FileText,
     note: 'This route is intentionally empty. Wire it to your reporting service when that workflow exists.',
   },
   settings: {
-    title: 'Settings',
+    titleKey: 'menu.settings',
     eyebrow: 'Module placeholder',
     description: 'A reserved space for workspace preferences and configuration.',
     icon: Settings,
@@ -47,15 +48,15 @@ export const PLACEHOLDER_MODULES: Record<'analytics' | 'reports' | 'settings', P
   },
 };
 
-const PAGE_LABELS: Record<string, string> = {
-  '/dashboard': 'Dashboard',
-  '/analytics': 'Analytics',
-  '/reports': 'Reports',
-  '/settings': 'Settings',
-  '/account': 'Account settings',
+const PAGE_LABEL_KEYS: Record<string, TranslationKey> = {
+  '/dashboard': 'menu.dashboard',
+  '/analytics': 'menu.analytics',
+  '/reports': 'menu.reports',
+  '/settings': 'menu.settings',
+  '/account': 'menu.account',
 };
 
-export function pageLabelForPath(pathname: string): string {
-  if (pathname.startsWith('/reports/')) return 'Report';
-  return PAGE_LABELS[pathname] ?? 'Workspace';
+export function pageLabelKeyForPath(pathname: string): TranslationKey {
+  if (pathname.startsWith('/reports/')) return 'breadcrumb.report';
+  return PAGE_LABEL_KEYS[pathname] ?? 'breadcrumb.workspace';
 }
