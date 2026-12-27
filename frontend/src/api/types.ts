@@ -44,6 +44,14 @@ export type GoalKey =
 export type GoalStatus = 'ok' | 'partial' | 'insufficient_data' | 'not_supported' | 'not_requested';
 export type RunStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 
+export interface DatasetArchitecture {
+  orchestrator: string;
+  graph_version: string;
+  agents: string[];
+  guardrails_version: string;
+  agents_version: string;
+}
+
 export interface AnalyticsDataset {
   dataset_version: string;
   schema_version: string;
@@ -53,6 +61,7 @@ export interface AnalyticsDataset {
   clean_invoice_count: number;
   clean_revenue_vnd: number;
   model: { provider: string; id: string; display_name: string; variant: string };
+  architecture?: DatasetArchitecture;
   six_goals: GoalKey[];
 }
 
@@ -112,11 +121,28 @@ export interface RenderedReport {
 
 export interface RunUsage {
   steps: number;
+  model_calls?: number;
   tool_calls: number;
+  repairs?: number;
+  followups?: number;
   input_tokens: number;
   cached_input_tokens: number;
   output_tokens: number;
   cost_usd: number;
+}
+
+export interface RunVersions {
+  graph: string | null;
+  agents: string | null;
+  guardrails: string | null;
+  prompt: string;
+  tools: string;
+}
+
+export interface RunQuality {
+  verdict: 'pass' | 'revise' | 'block';
+  score: number | null;
+  issue_count: number | null;
 }
 
 export interface RunSummary {
@@ -125,6 +151,9 @@ export interface RunSummary {
   question: string;
   language: 'en' | 'vi';
   status: RunStatus;
+  stage?: RunStatus;
+  current_agent?: string | null;
+  stage_label?: string;
   created_by: string;
   created_at: string;
   started_at: string | null;
@@ -141,6 +170,9 @@ export interface RunDetail extends RunSummary {
   prompt_version: string;
   tools_version: string;
   report_schema_version: string;
+  versions?: RunVersions;
+  quality?: RunQuality | null;
+  trace_id?: string | null;
   usage: RunUsage;
   report: Record<string, unknown> | null;
   rendered: RenderedReport | null;
@@ -165,6 +197,8 @@ export interface EvidenceItem {
   elapsed_ms: number;
   row_count: number;
   truncated: boolean;
+  agent_name?: string | null;
+  node_name?: string | null;
   created_at: string;
 }
 
@@ -173,8 +207,29 @@ export interface EvidenceDetail extends EvidenceItem {
   payload: Record<string, unknown>;
 }
 
+export interface RunEvent {
+  seq: number;
+  event_type: string;
+  node_name: string | null;
+  agent_name: string | null;
+  code: string | null;
+  decision: string | null;
+  severity: string | null;
+  elapsed_ms: number | null;
+  payload?: Record<string, unknown>;
+  created_at: string | null;
+}
+
+export interface RunEventList {
+  items: RunEvent[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface RunCreated {
   run_id: string;
   status: RunStatus;
   created_at: string;
+  graph_version?: string | null;
 }

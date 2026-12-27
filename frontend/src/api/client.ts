@@ -8,6 +8,7 @@ import type {
   EvidenceItem,
   RunCreated,
   RunDetail,
+  RunEventList,
   RunList,
   SignupPayload,
   UserSummary,
@@ -92,6 +93,10 @@ export const analyticsApi = {
   },
   cancelRun(runId: string): Promise<{ run_id: string; status: string }> {
     return apiRequest<{ run_id: string; status: string }>(`/api/analytics/runs/${runId}/cancel`, { method: 'POST' });
+  },
+  listEvents(runId: string, limit = 100, offset = 0): Promise<RunEventList> {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    return apiRequest<RunEventList>(`/api/analytics/runs/${runId}/events?${params.toString()}`);
   },
   listEvidence(runId: string): Promise<{ items: EvidenceItem[] }> {
     return apiRequest<{ items: EvidenceItem[] }>(`/api/analytics/runs/${runId}/evidence`);

@@ -83,6 +83,14 @@ export function EvidenceDrawer({ runId, evidenceId, onClose }: EvidenceDrawerPro
                 <dd>{detail.evidence_id}</dd>
               </div>
               <div>
+                <dt>{t('analytics.evidence.agent')}</dt>
+                <dd>{detail.agent_name ?? '—'}</dd>
+              </div>
+              <div>
+                <dt>{t('analytics.evidence.node')}</dt>
+                <dd>{detail.node_name ?? '—'}</dd>
+              </div>
+              <div>
                 <dt>{t('analytics.evidence.status')}</dt>
                 <dd>{detail.status}</dd>
               </div>

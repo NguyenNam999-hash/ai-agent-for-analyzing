@@ -7,6 +7,8 @@ import type {
   RenderedReport,
   Role,
   RunDetail,
+  RunEvent,
+  RunStatus,
   UserSummary,
 } from '../api/types';
 
@@ -97,8 +99,12 @@ export class FakeBackend {
   meTransform: ((account: Account) => Account) | null = null;
 
   // --- Analytics fixtures/handlers -------------------------------------
-  analyticsRunInitialStatus: 'completed' | 'running' = 'completed';
+  analyticsRunInitialStatus: RunStatus = 'completed';
+  analyticsRunInitialAgent: string | null = 'data_analyst';
+  analyticsRunV1Compatibility = false;
+  analyticsEventsError = false;
   analyticsRuns = new Map<string, RunDetail>();
+  analyticsEvents = new Map<string, RunEvent[]>();
   analyticsEvidence = new Map<string, EvidenceDetail[]>();
   analyticsDataset: AnalyticsDataset = {
     dataset_version: 'retail_vn_online_retail_ii@1.0.0',
@@ -109,6 +115,13 @@ export class FakeBackend {
     clean_invoice_count: 39517,
     clean_revenue_vnd: 591028663200,
     model: { provider: 'opencode-go', id: 'deepseek-v4.1-flash', display_name: 'DeepSeek V4.1 Flash 1214', variant: 'low' },
+    architecture: {
+      orchestrator: 'langgraph_multi_agent',
+      graph_version: 'graph-v2',
+      agents: ['data_analyst', 'insight_generator', 'report_generator', 'quality_checker'],
+      guardrails_version: 'guardrails-v2',
+      agents_version: 'agents-v2',
+    },
     six_goals: [
       'product_preferences',
       'seasonal_behavior',
@@ -122,14 +135,49 @@ export class FakeBackend {
   completeAnalyticsRun(runId: string): void {
     const run = this.analyticsRuns.get(runId);
     if (!run) return;
+    const legacy = this.analyticsRunV1Compatibility || run.prompt_version === 'prompt-v1';
     run.status = 'completed';
+    run.stage = 'completed';
     run.finished_at = '2026-12-25T09:01:00Z';
     run.rendered = this.buildFakeRendered();
     run.report = { schema_version: '1.0' };
-    run.usage = { steps: 3, tool_calls: 7, input_tokens: 42000, cached_input_tokens: 20000, output_tokens: 5200, cost_usd: 0.0112 };
+    run.usage = legacy
+      ? { steps: 3, tool_calls: 7, input_tokens: 42000, cached_input_tokens: 20000, output_tokens: 5200, cost_usd: 0.0112 }
+      : {
+          steps: 11,
+          model_calls: 5,
+          tool_calls: 7,
+          repairs: 0,
+          followups: 0,
+          input_tokens: 42000,
+          cached_input_tokens: 20000,
+          output_tokens: 5200,
+          cost_usd: 0.0112,
+        };
     run.duration_seconds = 60;
     run.total_tokens = 47200;
     run.cost_usd = 0.0112;
+    if (!legacy) {
+      run.current_agent = 'finalize';
+      run.stage_label = 'Completed';
+      run.quality = { verdict: 'pass', score: 92, issue_count: 0 };
+      const events = this.analyticsEvents.get(runId) ?? [];
+      if (!events.some((event) => event.event_type === 'quality_review')) {
+        events.push({
+          seq: (events.at(-1)?.seq ?? 0) + 1,
+          event_type: 'quality_review',
+          node_name: 'quality_checker',
+          agent_name: 'quality_checker',
+          code: null,
+          decision: null,
+          severity: null,
+          elapsed_ms: 1,
+          payload: { verdict: 'pass', score: 92, issue_count: 0 },
+          created_at: '2026-12-25T09:01:00Z',
+        });
+      }
+      this.analyticsEvents.set(runId, events);
+    }
   }
 
   private buildFakeRendered(): RenderedReport {
@@ -202,6 +250,9 @@ export class FakeBackend {
         question: run.question,
         language: run.language,
         status: run.status,
+        stage: run.stage,
+        current_agent: run.current_agent ?? null,
+        stage_label: run.stage_label,
         created_by: run.created_by,
         created_at: run.created_at,
         started_at: run.started_at,
@@ -243,30 +294,72 @@ export class FakeBackend {
       const id = `run-${this.counter + 1}`;
       this.counter += 1;
       const now = '2026-12-25T09:00:00Z';
+      const legacy = this.analyticsRunV1Compatibility;
+      const initialStatus = this.analyticsRunInitialStatus;
+      const currentAgent =
+        !legacy && initialStatus === 'running' ? this.analyticsRunInitialAgent : null;
       const run: RunDetail = {
         run_id: id,
         mode: body?.mode === 'question' ? 'question' : 'full',
         question: String(body?.question ?? 'Analyze purchasing behavior for all six goals using the retail_vn benchmark.'),
         language: 'en',
-        status: this.analyticsRunInitialStatus,
+        status: initialStatus,
+        stage: initialStatus,
+        current_agent: currentAgent,
+        stage_label:
+          initialStatus === 'queued'
+            ? 'Queued'
+            : initialStatus === 'running'
+              ? currentAgent ?? 'Running'
+              : initialStatus === 'failed'
+                ? 'Failed'
+                : initialStatus === 'cancelled'
+                  ? 'Cancelled'
+                  : 'Completed',
         created_by: user.id,
         created_at: now,
         started_at: now,
         finished_at: null,
-        error_code: null,
+        error_code: initialStatus === 'failed' ? 'QUALITY_CHECK_FAILED' : null,
         duration_seconds: null,
         total_tokens: 110,
         cost_usd: 0.0001,
         dataset_version: 'retail_vn_online_retail_ii@1.0.0',
         model: { provider: 'opencode-go', id: 'deepseek-v4.1-flash', variant: 'low' },
-        prompt_version: 'prompt-v1',
+        prompt_version: legacy ? 'prompt-v1' : 'prompt-v2',
         tools_version: 'tools-v1',
         report_schema_version: '1.0',
-        usage: { steps: 1, tool_calls: 0, input_tokens: 100, cached_input_tokens: 0, output_tokens: 10, cost_usd: 0.0001 },
+        versions: legacy
+          ? undefined
+          : {
+              graph: 'graph-v2',
+              agents: 'agents-v2',
+              guardrails: 'guardrails-v2',
+              prompt: 'prompt-v2',
+              tools: 'tools-v1',
+            },
+        quality: null,
+        trace_id: null,
+        usage: legacy
+          ? { steps: 1, tool_calls: 0, input_tokens: 100, cached_input_tokens: 0, output_tokens: 10, cost_usd: 0.0001 }
+          : {
+              steps: 1,
+              model_calls: 1,
+              tool_calls: 0,
+              repairs: 0,
+              followups: 0,
+              input_tokens: 100,
+              cached_input_tokens: 0,
+              output_tokens: 10,
+              cost_usd: 0.0001,
+            },
         report: null,
         rendered: null,
         evidence_count: 1,
-        error: null,
+        error:
+          initialStatus === 'failed'
+            ? { code: 'QUALITY_CHECK_FAILED', message: 'Quality check blocked this run.' }
+            : null,
       };
       const evidenceItem: EvidenceDetail = {
         evidence_id: 'ev_0001',
@@ -278,16 +371,42 @@ export class FakeBackend {
         elapsed_ms: 120,
         row_count: 2,
         truncated: false,
+        agent_name: legacy ? undefined : 'data_analyst',
+        node_name: legacy ? undefined : 'data_analyst',
         created_at: now,
         sql_hash: 'fakehash',
         payload: { ok: true, evidence_id: 'ev_0001', tool: 'product_preferences', data: { example: 1 }, meta: {} },
       };
       this.analyticsRuns.set(id, run);
       this.analyticsEvidence.set(id, [evidenceItem]);
-      if (this.analyticsRunInitialStatus === 'completed') {
+      this.analyticsEvents.set(
+        id,
+        legacy
+          ? []
+          : [
+              {
+                seq: 1,
+                event_type: 'node_started',
+                node_name: currentAgent ?? 'input_guard',
+                agent_name: currentAgent,
+                code: null,
+                decision: null,
+                severity: null,
+                elapsed_ms: null,
+                payload: {},
+                created_at: now,
+              },
+            ],
+      );
+      if (initialStatus === 'completed') {
         this.completeAnalyticsRun(id);
       }
-      return json(202, { run_id: id, status: this.analyticsRunInitialStatus, created_at: now });
+      return json(202, {
+        run_id: id,
+        status: initialStatus,
+        created_at: now,
+        graph_version: legacy ? null : 'graph-v2',
+      });
     }
     const match = path.match(/^\/api\/analytics\/runs\/([^/]+)(?:\/(.*))?$/);
     if (!match) return null;
@@ -311,6 +430,22 @@ export class FakeBackend {
       return new Response('# Purchasing Behavior Analysis\n\nFake export.\n', {
         status: 200,
         headers: { 'Content-Type': 'text/markdown; charset=utf-8' },
+      });
+    }
+    if (rest === 'events' && method === 'GET') {
+      if (this.analyticsEventsError) {
+        return error(500, 'EVENTS_UNAVAILABLE', 'Run events unavailable.');
+      }
+      const all = this.analyticsEvents.get(runId) ?? [];
+      const requestedLimit = Number(searchParams?.get('limit') ?? 100);
+      const requestedOffset = Number(searchParams?.get('offset') ?? 0);
+      const limit = Math.min(200, Math.max(1, Number.isFinite(requestedLimit) ? requestedLimit : 100));
+      const offset = Math.max(0, Number.isFinite(requestedOffset) ? requestedOffset : 0);
+      return json(200, {
+        items: all.slice(offset, offset + limit),
+        total: all.length,
+        limit,
+        offset,
       });
     }
     if (rest === 'evidence' && method === 'GET') {

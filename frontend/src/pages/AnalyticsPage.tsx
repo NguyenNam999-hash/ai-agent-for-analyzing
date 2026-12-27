@@ -2,9 +2,12 @@ import { ChartColumn, Send, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { analyticsApi } from '../api/client';
 import { ApiError } from '../api/http';
-import type { AnalyticsDataset, GoalKey, RunDetail } from '../api/types';
+import type { AnalyticsDataset, GoalKey, RunDetail, RunEvent } from '../api/types';
 import { EvidenceDrawer } from '../components/analytics/EvidenceDrawer';
+import { RunQualityBadges } from '../components/analytics/QualityBadges';
 import { ReportView } from '../components/analytics/ReportView';
+import { RunEventsTimeline } from '../components/analytics/RunEventsTimeline';
+import { RunStageTimeline } from '../components/analytics/StageTimeline';
 import { RunStatusPill } from '../components/analytics/StatusPill';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
@@ -85,6 +88,8 @@ export function AnalyticsPage() {
   const [loadingDataset, setLoadingDataset] = useState(true);
   const [question, setQuestion] = useState('');
   const [run, setRun] = useState<RunDetail | null>(null);
+  const [events, setEvents] = useState<RunEvent[]>([]);
+  const [eventsError, setEventsError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [startingGoal, setStartingGoal] = useState<GoalKey | null>(null);
@@ -143,6 +148,17 @@ export function AnalyticsPage() {
             if (!mountedRef.current) return;
             setRun(detail);
             if (detail.status === 'running') setNowMs(Date.now());
+            analyticsApi
+              .listEvents(runId, 50, 0)
+              .then((data) => {
+                if (!mountedRef.current) return;
+                setEvents(data.items);
+                setEventsError(null);
+              })
+              .catch(() => {
+                if (!mountedRef.current) return;
+                setEventsError('unavailable');
+              });
             if (isActive(detail.status)) {
               timerRef.current = window.setTimeout(tick, 1500);
             }
@@ -161,6 +177,8 @@ export function AnalyticsPage() {
     async (payload: { mode: 'full' | 'question'; question?: string }) => {
       setError(null);
       setEvidenceId(null);
+      setEvents([]);
+      setEventsError(null);
       setStarting(true);
       setNowMs(Date.now());
       stopPolling();
@@ -179,6 +197,8 @@ export function AnalyticsPage() {
   );
 
   const active = Boolean(run && isActive(run.status));
+  const isV2Run = Boolean(run && (run.current_agent || run.versions?.graph));
+  const shouldShowEvents = Boolean(run && (isV2Run || events.length > 0 || eventsError));
   const runGoal =
     run?.mode === 'question'
       ? (SINGLE_GOAL_RUNS.find((goal) => goal.question === run.question) ?? null)
@@ -283,7 +303,12 @@ export function AnalyticsPage() {
                 <span className="eyebrow">{t('analytics.dataset.loaded')}</span>
                 <h2>{dataset.dataset_version}</h2>
               </div>
-              <span className="pill pill--accent">{dataset.model.display_name}</span>
+              <div className="dataset-banner__badges">
+                <span className="pill pill--accent">{dataset.model.display_name}</span>
+                {dataset.architecture ? (
+                  <span className="pill">{t('analytics.dataset.architecture')}</span>
+                ) : null}
+              </div>
             </div>
             <div className="dataset-banner__facts">
               <span>
@@ -400,6 +425,7 @@ export function AnalyticsPage() {
             </div>
             <div className="run-panel__status" aria-live="polite">
               <RunStatusPill status={run.status} />
+              {run.status === 'completed' ? <RunQualityBadges quality={run.quality} /> : null}
               {run.status === 'running' ? (
                 <>
                   <span className="run-panel__stat" title={t('analytics.run.runningTime')}>
@@ -438,6 +464,15 @@ export function AnalyticsPage() {
             </div>
           ) : null}
 
+          {isActive(run.status) && isV2Run ? (
+            <RunStageTimeline
+              currentAgent={run.current_agent}
+              status={run.status}
+              evidenceCount={run.evidence_count}
+              eventCount={events.length}
+            />
+          ) : null}
+
           {run.status === 'failed' ? (
             <Alert variant="error" title={run.error?.code ?? t('analytics.run.failedTitle')}>
               {run.error?.message ?? t('analytics.run.failedMessage')}
@@ -448,6 +483,8 @@ export function AnalyticsPage() {
               {t('analytics.run.cancelledMessage')}
             </Alert>
           ) : null}
+
+          {shouldShowEvents ? <RunEventsTimeline events={events} error={eventsError} /> : null}
 
           {run.status === 'completed' && run.rendered ? (
             <>

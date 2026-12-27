@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { analyticsApi } from '../api/client';
 import type { RunDetail } from '../api/types';
 import { EvidenceDrawer } from '../components/analytics/EvidenceDrawer';
+import { RunQualityBadges } from '../components/analytics/QualityBadges';
 import { ReportView } from '../components/analytics/ReportView';
 import { RunStatusPill } from '../components/analytics/StatusPill';
 import { Alert } from '../components/ui/Alert';
@@ -123,6 +124,7 @@ export function ReportDetailPage() {
             </div>
             <div className="run-panel__status" aria-live="polite">
               <RunStatusPill status={run.status} />
+              {run.status === 'completed' ? <RunQualityBadges quality={run.quality} /> : null}
             </div>
           </div>
           <p className="muted-copy run-panel__meta">
