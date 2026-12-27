@@ -203,6 +203,8 @@ def create_run(db: Session, user: User, *, mode: str, question: str | None, lang
     if mode == "full":
         effective_question = effective_question or DEFAULT_FULL_QUESTION
     resolved_language = resolve_language(language, effective_question)
+    orchestrator = getattr(settings, "agent_orchestrator", "langgraph_multi_agent")
+    is_v2 = orchestrator != "legacy_loop"
     run = AnalyticsRun(
         id=uuid.uuid4(),
         created_by=user.id,
@@ -223,6 +225,15 @@ def create_run(db: Session, user: User, *, mode: str, question: str | None, lang
         cached_input_tokens=0,
         output_tokens=0,
         cost_usd=0,
+        graph_version=getattr(settings, "agent_graph_version", "graph-v2") if is_v2 else None,
+        agents_version=getattr(settings, "agent_agents_version", "agents-v2") if is_v2 else None,
+        guardrails_version=getattr(settings, "agent_guardrails_version", "guardrails-v2") if is_v2 else None,
+        current_agent=None,
+        model_call_count=0,
+        repair_count=0,
+        followup_count=0,
+        quality_verdict=None,
+        langfuse_trace_id=None,
         created_at=now,
     )
     db.add(run)
@@ -285,6 +296,8 @@ def _persist_evidence(run_id: str, record: dict[str, Any]) -> None:
             row_count=int(record.get("row_count") or 0),
             truncated=bool(record.get("truncated")),
             elapsed_ms=int(record.get("elapsed_ms") or 0),
+            agent_name=record.get("agent_name"),
+            node_name=record.get("node_name"),
             created_at=_now(),
         )
         db.add(evidence)
@@ -601,6 +614,8 @@ def serialize_evidence_meta(evidence: AnalyticsEvidence) -> dict[str, Any]:
         "elapsed_ms": evidence.elapsed_ms,
         "row_count": evidence.row_count,
         "truncated": evidence.truncated,
+        "agent_name": evidence.agent_name,
+        "node_name": evidence.node_name,
         "created_at": _iso(evidence.created_at),
     }
 

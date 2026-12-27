@@ -61,6 +61,15 @@ class AnalyticsRun(Base):
     report_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     rendered_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     report_markdown: Mapped[str | None] = mapped_column(Text, nullable=True)
+    graph_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    agents_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    guardrails_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    current_agent: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    model_call_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    repair_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    followup_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    quality_verdict: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    langfuse_trace_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow, server_default=text("CURRENT_TIMESTAMP")
     )
@@ -68,6 +77,9 @@ class AnalyticsRun(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     evidence: Mapped[list["AnalyticsEvidence"]] = relationship(
+        back_populates="run", cascade="all, delete-orphan", passive_deletes=True
+    )
+    events: Mapped[list["AnalyticsRunEvent"]] = relationship(
         back_populates="run", cascade="all, delete-orphan", passive_deletes=True
     )
 
@@ -93,8 +105,37 @@ class AnalyticsEvidence(Base):
     row_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     truncated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     elapsed_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    agent_name: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    node_name: Mapped[str | None] = mapped_column(String(48), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow, server_default=text("CURRENT_TIMESTAMP")
     )
 
     run: Mapped["AnalyticsRun"] = relationship(back_populates="evidence")
+
+
+class AnalyticsRunEvent(Base):
+    __tablename__ = "analytics_run_events"
+    __table_args__ = (
+        Index("ix_analytics_run_events_run_seq", "run_id", "seq", unique=True),
+        Index("ix_analytics_run_events_event_type_created_at", "event_type", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("analytics_runs.id", ondelete="CASCADE"), nullable=False
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    node_name: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    agent_name: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    decision: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    severity: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default=text("'{}'"))
+    elapsed_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+    run: Mapped["AnalyticsRun"] = relationship(back_populates="events")

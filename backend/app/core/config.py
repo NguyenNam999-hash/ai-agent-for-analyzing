@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     agent_max_input_tokens_per_run: int = 200_000
     agent_max_output_tokens_per_call: int = 32768
     agent_run_cost_limit_usd: float = 0.05
+    agent_orchestrator: Literal["legacy_loop", "langgraph_multi_agent"] = "langgraph_multi_agent"
+    agent_graph_version: str = "graph-v2"
+    agent_agents_version: str = "agents-v2"
+    agent_guardrails_version: str = "guardrails-v2"
     agent_prompt_version: str = "prompt-v1"
     agent_tools_version: str = "tools-v1"
     agent_pricing_input_per_m: float = 0.15
