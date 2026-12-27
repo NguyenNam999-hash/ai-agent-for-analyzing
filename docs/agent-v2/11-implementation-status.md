@@ -1,7 +1,7 @@
 # 11 — Implementation Status (v2)
 
 Status date: 2026-12-27  
-Scope: **v2 design approved; Phase 0 spikes + Phase 1 contracts/guardrails + Phase 2 gateway/tracer/checkpointer + Phase 3 LangGraph multi-agent graph/nodes implemented; service/worker/API persistence wiring not done yet.**
+Scope: **v2 design approved; Phases 0–4 implemented — contracts/guardrails, gateway/tracer/checkpointer, LangGraph multi-agent graph/nodes, persistence migration/events, worker/service graph wiring, events API, and frontend stage timeline/quality/provenance. Phase 5 evaluation/cutover remains.**
 
 Current runtime: v1 MVP as documented in
 [`../agent-v1/09-implementation-status.md`](../agent-v1/09-implementation-status.md).
@@ -445,18 +445,96 @@ end-to-end targeted smoke completed through the real tools/LiteLLM gateway.
 - No Alembic migration `0003_agent_v2`, API fields/events endpoint, UI stage
   timeline, or golden evaluation suite yet.
 
-## 8. Suggested next steps
+## 8. Phase 4 status (completed 2026-12-27)
 
-1. Execute Phase 4 tasks from
-   `docs/superpowers/plans/2026-12-27-agent-v2-phase1-6.md`: migration
-   `0003_agent_v2`, repository/events, service/worker graph + tracer/checkpointer
-   wiring, additive API fields/events endpoint, frontend stage UI.
-2. Add `Settings` fields for v2 orchestrator/checkpointer/tracer/versions and
-   wire `LangfuseTracer` run lifecycle with fail-open flush.
-3. Keep `legacy_loop` rollback until Phase 5 evaluation gates pass; then
-   migration/API/UI follow.
+Phase 4 added persistence, service/worker graph integration, additive API fields,
+the sanitized events endpoint, and frontend v2 UI deltas while preserving v1
+report/API compatibility.
 
-## 9. Known open items
+### 8.1 Files added/changed
+
+- `backend/migrations/versions/0003_agent_v2.py`:
+  - `analytics_runs` additive fields: graph/agents/guardrails versions,
+    `current_agent`, model/repair/follow-up counts, quality verdict,
+    Langfuse trace id.
+  - `analytics_evidence` provenance fields `agent_name`, `node_name`.
+  - append-only `analytics_run_events` plus `(run_id, seq)` unique and
+    `(event_type, created_at)` indexes.
+  - Verified upgrade head → downgrade `0002_analytics_agent` → upgrade head on
+    PostgreSQL 16.15 in an isolated temporary database; v1 rows preserved and
+    readable.
+- `backend/app/analytics_agent/repository.py`:
+  - sanitized event append/list/serialize helpers; strips prompts/reasoning,
+    redacts secrets/DSNs, bounds payloads, computes per-run sequence.
+- `backend/app/services/analytics_service.py`:
+  - new runs record v2 versions; worker selects `AGENT_ORCHESTRATOR`
+    (`legacy_loop` rollback path retained);
+  - v2 path builds `LiteLLMGateway`, `AnalyticsTools`, guardrail engine,
+    NodeRuntime event/tracer hooks, Langfuse start/finish bounded flush, and
+    Postgres/InMemory checkpointer via settings;
+  - persists evidence via sink with provenance, node/guardrail/quality events,
+    stage updates, usage/quality/trace id; maps cancel,
+    `GRAPH_STEP_LIMIT`, `CHECKPOINTER_ERROR`, and sanitized failures;
+  - additive serialization: stage/current agent/label, versions, quality,
+    model calls/repairs/follow-ups, trace id, evidence provenance.
+- `backend/app/api/routes/analytics.py`:
+  - dataset architecture metadata, POST graph_version, GET detail additive
+    fields, `GET /api/analytics/runs/{run_id}/events` with `analytics:read`,
+    `limit`/`offset`, and sanitized serialization.
+- `backend/app/analytics_agent/graph/` & `contracts.py`:
+  - cached-input token budget tracking, graph step counter, quality_review
+    event emission, evidence sink hook.
+- `backend/app/core/config.py`: orchestrator/version fields, checkpointer,
+  graph step cap, Langfuse enable/keys/host/content mode/flush fields.
+- Frontend:
+  - API types/client (+ `listEvents`);
+  - `StageTimeline`, `QualityBadges`, `RunEventsTimeline` components;
+  - `/analytics` stage timeline/aria-live/current step, quality/validated
+    badges, event timeline, v2 architecture pill, failure/cancel/v1 fallback;
+  - evidence drawer agent/node provenance; report detail quality badge;
+  - FakeBackend v2 events/provenance/failure fixtures and new
+    `analyticsV2.test.tsx`.
+- Tests:
+  - `backend/tests/agent/test_v2_persistence.py`
+  - `backend/tests/agent/test_v2_service.py`
+  - additions in `backend/tests/test_analytics_api.py`
+  - `frontend/src/test/analyticsV2.test.tsx`
+
+### 8.2 Verification
+
+- Backend: `cd backend && .venv/bin/python -m pytest -q` → **159 passed**.
+- Frontend: `cd frontend && npm test` → **55 passed**; `npm run lint` and
+  `npm run build` clean.
+- Migration upgrade/downgrade verified on PostgreSQL 16.15 (temporary DB
+  dropped after check).
+- Fake-gateway worker tests confirm report persistence, evidence provenance,
+  node/guardrail/quality events, model/tool/usage/quality fields, trace id
+  stored/disabled-null, cancellation, and `GRAPH_STEP_LIMIT`.
+- API tests cover v2 additive fields, v1 row readability/export, events
+  permission/pagination/sanitization (no prompts/CoT/DSNs/keys), quality from
+  events, and empty events for v1.
+- Frontend tests cover static stage labels, unknown-stage fallback, polling
+  stage updates, quality/validated badges, provenance, events/unavailable,
+  failure/cancel states, and v1 fallback.
+
+### 8.3 Remaining work
+
+- Phase 5 golden evaluation suite, live v1/v2 comparison, and cutover/rollback
+  verification; Phase 6 hardening/runbook/demo.
+- Live full v2 run through API/UI with Langfuse enabled remains an acceptance
+  step for Phase 5/6 (Phase 3 live graph smoke and Phase 4 fake/API/UI tests are
+  complete).
+
+## 9. Suggested next steps
+
+1. Execute Phase 5 tasks from
+   `docs/superpowers/plans/2026-12-27-agent-v2-phase1-6.md`: golden suite,
+   deterministic layers L1–L6, live v2 baseline, v1/v2 comparison, cutover and
+   rollback verification.
+2. Keep `legacy_loop` rollback until Phase 5 gates pass.
+3. Complete Phase 6 hardening, retention/outage drills, runbook and demo.
+
+## 10. Known open items
 
 - Full v1 golden evaluation suite is still not implemented; v2 depends on
   completing it as part of Phase 5.
