@@ -1,7 +1,8 @@
 # 11 — Implementation Status (v2)
 
 Status date: 2026-12-27  
-Scope: **v2 design baseline written; v2 runtime not implemented yet.**  
+Scope: **v2 design approved; Phase 0 spikes complete; v2 runtime not implemented yet.**
+
 Current runtime: v1 MVP as documented in
 [`../agent-v1/09-implementation-status.md`](../agent-v1/09-implementation-status.md).
 
@@ -30,7 +31,9 @@ The workspace currently implements v1:
   `basket_item_stats`, `basket_pair_stats`.
 
 v1 status doc records: 73 backend tests, 37 frontend tests, lint/build clean;
-live full-run 82 s / $0.0102; golden E2E suite still pending.
+live full-run 82 s / $0.0102; golden E2E suite still pending. Phase 0 re-ran
+backend tests on 2026-12-27: **75 passed** in 20.75 s (workspace has two more
+tests than the historical v1 doc).
 
 ### v2 design docs (this directory)
 
@@ -49,7 +52,9 @@ All docs written:
 - `10-delivery-plan.md`
 - `11-implementation-status.md`
 
-No v2 code, dependencies, migrations, or config changes have been applied.
+No v2 runtime code, migrations, or config changes have been applied.
+Reproducible Phase 0 spike scripts are under `scripts/phase0/`; no dependency
+was added to `backend/requirements.txt` yet.
 
 ## 2. Current gap: v1 vs v2 target
 
@@ -86,30 +91,141 @@ These v1 runtime decisions remain valid and must be preserved in v2:
   `MARKET_BASKET_STATS_MISSING`; no live pair join.
 - Numeric grounding accepts absolute magnitude for negative evidence values.
 
-## 4. Phase 0 items to confirm before coding
+## 4. Phase 0 spike results (completed 2026-12-27)
 
-1. Pinned dependency versions and install footprint for `langgraph`,
-   `langgraph-checkpoint-postgres`, `litellm`, `langfuse`.
-2. LiteLLM provider mapping/model string/extra headers/`reasoning_effort`
-   pass-through for `opencode-go/deepseek-v4.1-flash`.
-3. LiteLLM tool call + structured output behavior for all agent contracts;
-   normalize/validate response and strip reasoning.
-4. LangGraph sync/async execution inside the existing worker and Postgres
-   checkpointer schema/connection/retention setup.
-5. Langfuse SDK/LangGraph callback behavior, manual generation spans,
-   redaction/fail-open/flush.
-6. Confirm guardrail rule set and error codes with product/security.
+The v2 design was approved and Phase 0 spikes ran in an isolated temporary venv
+with live OpenCode Go, app PostgreSQL, and Langfuse Cloud (`jp.cloud.langfuse.com`).
+Scripts are in `scripts/phase0/` with run instructions in
+`scripts/phase0/README.md`.
+
+### 4.1 Pinned dependency versions and posture
+
+| Package | Version | License | Python | Notes |
+| --- | --- | --- | --- | --- |
+| `langgraph` | `1.3.6` | MIT | >=3.11 | Graph/StateGraph, sync thread run confirmed |
+| `langgraph-checkpoint-postgres` | `3.3.0` | MIT | >=3.11 | `PostgresSaver` schema setup/checkpoint confirmed |
+| `langgraph-checkpoint` | `4.4.2` | MIT | >=3.11 | Resolved dependency |
+| `langchain-core` | `1.9.7` | MIT | >=3.11,<4.0 | Required by Langfuse `CallbackHandler` |
+| `litellm` | `1.115.1` | MIT | >=3.10,<3.16 | Provider/tool/structured calls confirmed |
+| `langfuse` | `5.3.0` | MIT | >=3.11,<4.0 | Cloud auth/tracing/fail-open confirmed |
+| `psycopg[binary]` | `3.2.3` | LGPL-3.0-only | >=3.10 | Existing app pin; checkpointer re-verified with it |
+
+Spike venv resolved 95 packages; `litellm` download was ~52 MiB. New v2 code
+should pin the five new packages above in `backend/requirements.txt` in Phase 2.
+No Guardrails AI dependency is needed: the first-party deterministic guardrail
+engine from doc 06 remains the plan.
+
+### 4.2 LiteLLM parity results (`scripts/phase0/litellm_parity.py`)
+
+- **Confirmed mapping:** `model="openai/deepseek-v4.1-flash"`,
+  `api_base=LLM_BASE_URL` (`https://opencode.ai/inference/go/openai/v1`),
+  `api_key=LLM_API_KEY` (from `backend/.llm.env`), top-level
+  `reasoning_effort="low"`, `extra_headers={User-Agent, x-opencode-session}`,
+  `num_retries=0`, `timeout=60`, `LITELLM_TELEMETRY=false`,
+  `LITELLM_LOCAL_MODEL_COST_MAP=True`.
+- **Basic completion:** `finish_reason=stop`, content `PHASE0_OK`, elapsed
+  ~1.7 s; usage includes `prompt_tokens`, `completion_tokens`,
+  `prompt_tokens_details.cached_tokens` (0 in smoke),
+  `completion_tokens_details.reasoning_tokens` (26), and provider `opencode`
+  metadata.
+- **Reasoning stripping:** response message contains `reasoning_content` with
+  the provider mapping; gateway must explicitly drop it from normalized
+  responses/state/events/Langfuse.
+- **Cost:** LiteLLM `usage.cost` and `_hidden_params.response_cost` are `0` for
+  this custom `openai/...` endpoint. App-owned versioned price table remains
+  mandatory for budget/cost accounting.
+- **Tool calls:** one turn returned 2 tool calls (`lookup_metric`,
+  `complete_analysis`) with `finish_reason=tool_calls`; tool-result round trip
+  completed with `finish_reason=stop`, no new tool calls. Terminal/alone-turn
+  behavior remains an app guardrail, not provider-enforced.
+- **Structured output:** strict `response_format={"type":"json_schema",...}`
+  works with `max_tokens=1024` and parsed a valid `QualityReview`-shaped JSON.
+  At `max_tokens=256`, low-reasoning output hit `finish_reason=length` and empty
+  content; gateway must surface `MODEL_OUTPUT_TRUNCATED` and per-agent output
+  caps must allow reasoning + JSON (Report Generator keeps 32768).
+- **Retries/timeouts:** LiteLLM accepts `timeout`/`num_retries`; connection
+  failure with unreachable base returned `litellm.InternalServerError` in
+  0.17 s with 0 retries and 0.47 s with 1 retry. Gateway should set
+  `num_retries=0` and own bounded retry/backoff/attempt accounting to avoid
+  double retries.
+- **No fallback:** spike used no fallback/deployment aliases; design keeps
+  LiteLLM fallback list empty and records provider failure.
+- **Env mismatch found:** local `backend/.env` has `LITELLM_BASE_URL=http://litellm:4000`
+  and `LITELLM_API_KEY`, but no LiteLLM Proxy container exists/runs in the
+  current compose. SDK mode uses `LLM_BASE_URL`/`LLM_API_KEY` from
+  `backend/.env`/`.llm.env`; do not wire the stale proxy URL as a provider base.
+  Use it only if a proxy is actually deployed later.
+
+### 4.3 LangGraph results (`scripts/phase0/langgraph_postgres.py`)
+
+- Compiled sync `StateGraph` with `TypedDict` state + annotated list reducer and
+  a separate Pydantic `BaseModel` state; both invoke correctly.
+- Sync graph invocation works inside a Python worker thread; checkpoints/invoke
+  flow matches existing in-process worker direction.
+- `PostgresSaver` works using the existing app role in a temporary
+  `phase0_spike_*` schema (created and dropped by the script; `autocommit=True`
+  on the saver connection). `setup()` created:
+  `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations`.
+- A 3-node graph produced 4 checkpoint rows and 4 blob rows; retention/pruning
+  is required in implementation.
+- `recursion_limit=4` on a looping graph raised `GraphRecursionError`; map to
+  `GRAPH_STEP_LIMIT`.
+- Cancellation checks in node bodies propagate as exceptions; common node
+  wrapper can check cancel before/after model/tool calls and map to `CANCELLED`.
+- `PostgresSaver` also verified with existing `psycopg==3.2.3` after downgrading
+  from the initially resolved 3.3.11; no bump required for the checkpointer.
+
+### 4.4 Langfuse results (`scripts/phase0/langfuse_trace.py`)
+
+- Host `https://jp.cloud.langfuse.com` from local `.env`
+  (`LANGFUSE_BASE_URL`, stored quoted); keys present; `auth_check() == True`.
+- SDK 5.3.0 expects `LANGFUSE_HOST` or explicit `host=`; config must strip quotes
+  from `LANGFUSE_BASE_URL` and map it to the SDK host.
+- `CallbackHandler` + `propagate_attributes` + outer span + manual generation
+  span produced one trace with observations:
+  `analytics.run` (SPAN), `phase0-graph` (CHAIN), `node_a`/`node_b` (CHAIN),
+  `model.data_analyst` (GENERATION). Language, user/session metadata, tags, and
+  `create_score` accepted.
+- `flush()` returned in ~0.3–0.55 s; observations are eventually consistent, so
+  immediate API fetch can be empty until ingestion catches up (script polls
+  briefly).
+- **Fail-open:** client pointed at unreachable `http://127.0.0.1:9` with invalid
+  keys created spans without raising; `flush()` returned in ~1.0 s (SDK logged a
+  transient export error). App must still wrap init/flush/export in fail-open
+  guards and bounded timeouts.
+- Langfuse 5.3 supports `mask`/`mask_otel_spans` hooks and explicit
+  input/output/usage/cost fields; app-side redaction/content modes from doc 07
+  remain required before passing data.
+
+### 4.5 Guardrail review result
+
+- Doc 06 deterministic decision model/boundary matrix/error codes retained.
+- No external Guardrails AI dependency added; Pydantic + sqlglot + first-party
+  engine covers security/report/evidence checks. Product/security review is
+  recorded by design approval; Phase 1 will pin rule tests.
+
+### 4.6 Phase 0 exit criteria status
+
+- Spike scripts/notes recorded: `scripts/phase0/` + this section.
+- Dependency versions pinned/selected (above); env mapping confirmed, including
+  the local `LITELLM_*` proxy mismatch and `LANGFUSE_BASE_URL` alias note.
+- Live LiteLLM completion/tool/structured calls succeeded through planned gateway
+  shape; local LangGraph run + Postgres checkpointer succeeded; live Langfuse
+  graph trace succeeded.
+- No unresolved provider mismatch; fallback decisions documented (app pricing,
+  reasoning stripping, structured-output truncation detection, gateway-owned
+  retries).
+- Existing v1 backend tests remain green: 75 passed.
 
 ## 5. Suggested next steps
 
-1. Review and accept `docs/agent-v2/` design.
-2. Write the implementation plan (per superpowers writing-plans workflow) from
-   docs 09/10.
-3. Run Phase 0 spikes and record results here (versions, exact LiteLLM mapping,
-   LangGraph/Langfuse findings).
-4. Implement Phase 1 guardrail/contract foundation; keep v1 tests green.
-5. Continue Phases 2–5; do not switch default orchestrator until v2 evaluation
-   gates and rollback check pass.
+1. Write the Phase 1–6 implementation plan (per writing-plans workflow) from
+   docs 09/10, using the pinned dependencies/mapping above.
+2. Implement Phase 1 guardrail/contract foundation; keep v1 tests green.
+3. Implement Phase 2 gateway/tracer/checkpointer, then Phases 3–5; do not
+   switch default orchestrator until v2 evaluation gates and rollback check pass.
+4. Add the pinned dependencies to `backend/requirements.txt` in Phase 2 (not yet
+   applied).
 
 ## 6. Known open items
 

@@ -70,10 +70,13 @@ behind the same interface). Node code receives normalized `ModelResponse`:
 ### 2.2 LiteLLM usage
 
 - **One adapter** in `analytics_agent/gateway/litellm_gateway.py`.
-- **Provider mapping**: Phase 0 confirms the exact LiteLLM model string
-  mapping for the OpenCode Go endpoint. Candidate is an OpenAI-compatible
-  mapping (e.g. `openai/deepseek-v4.1-flash` with `api_base=LLM_BASE_URL`),
-  configured explicitly in one place—not scattered across agents.
+- **Provider mapping**: Phase 0 confirmed the OpenAI-compatible LiteLLM
+  mapping: `model="openai/deepseek-v4.1-flash"`, `api_base=LLM_BASE_URL`,
+  `api_key=LLM_API_KEY`, top-level `reasoning_effort=<variant>`, and
+  `extra_headers` for the provider session/user-agent headers. Configure this
+  explicitly in one place—not scattered across agents. LiteLLM returned
+  `cost=0` for this custom provider mapping, so app-owned pricing remains the
+  budget source.
 - **Tool calls**: OpenAI-compatible `tools=[...]` + `tool_choice="auto"` with
   per-agent tool allowlist. The gateway validates that every returned tool name
   belongs to the calling agent before returning it to the node.

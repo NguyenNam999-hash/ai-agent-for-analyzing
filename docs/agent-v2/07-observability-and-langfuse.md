@@ -236,6 +236,13 @@ Metrics to export/alert on:
 
 See doc 02 section 8 for the full env table. Langfuse-specific variables:
 `LANGFUSE_ENABLED`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`,
-`LANGFUSE_HOST`, `LANGFUSE_ENVIRONMENT`, `LANGFUSE_SAMPLE_RATE`,
-`AGENT_TRACE_CONTENT_MODE`. LiteLLM telemetry is disabled with
-`LITELLM_TELEMETRY=false`; app-level tracing is the single owner.
+`LANGFUSE_HOST` (alias accepted: `LANGFUSE_BASE_URL`), `LANGFUSE_ENVIRONMENT`,
+`LANGFUSE_SAMPLE_RATE`, `AGENT_TRACE_CONTENT_MODE`. LiteLLM telemetry is
+disabled with `LITELLM_TELEMETRY=false`; app-level tracing is the single owner.
+
+Phase 0 spike note: Langfuse Python SDK 5.3.0 expects `LANGFUSE_HOST` (or an
+explicit `host=` argument). The local `.env` provides quoted
+`LANGFUSE_BASE_URL=https://jp.cloud.langfuse.com`, so config must strip quotes
+and pass it as `host`. `auth_check()` succeeded, LangGraph `CallbackHandler`
+produced node spans plus the manual generation span, and an unreachable host
+flush returned in about 1 s without raising (fail-open).

@@ -429,7 +429,7 @@ v1 variables remain unless noted. New/changed v2 settings:
 | `LANGFUSE_ENABLED` | `false` | Enable trace export |
 | `LANGFUSE_PUBLIC_KEY` | unset | Langfuse public key |
 | `LANGFUSE_SECRET_KEY` | unset | Langfuse secret key; never logged |
-| `LANGFUSE_HOST` | provider default | Langfuse cloud or self-hosted URL |
+| `LANGFUSE_HOST` / `LANGFUSE_BASE_URL` | provider default | Langfuse cloud or self-hosted URL; local `.env` uses quoted `LANGFUSE_BASE_URL`; normalize to SDK `host` |
 | `LANGFUSE_ENVIRONMENT` | `development` | Trace environment tag |
 | `LANGFUSE_SAMPLE_RATE` | `1.0` | Trace sampling; 0.0–1.0 |
 | `AGENT_TRACE_CONTENT_MODE` | `redacted` | `metadata`, `redacted`, `full` |
