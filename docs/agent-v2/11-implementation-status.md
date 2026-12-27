@@ -1,7 +1,7 @@
 # 11 — Implementation Status (v2)
 
 Status date: 2026-12-27  
-Scope: **v2 design approved; Phase 0 spikes complete; v2 runtime not implemented yet.**
+Scope: **v2 design approved; Phase 0 spikes complete; Phase 1 contracts/guardrails foundation implemented; v2 multi-agent runtime not implemented yet.**
 
 Current runtime: v1 MVP as documented in
 [`../agent-v1/09-implementation-status.md`](../agent-v1/09-implementation-status.md).
@@ -52,9 +52,11 @@ All docs written:
 - `10-delivery-plan.md`
 - `11-implementation-status.md`
 
-No v2 runtime code, migrations, or config changes have been applied.
-Reproducible Phase 0 spike scripts are under `scripts/phase0/`; no dependency
-was added to `backend/requirements.txt` yet.
+Phase 1 contracts and guardrail foundation now exist (see section 5). v2 runtime
+wiring (LiteLLM gateway, LangGraph graph, service/worker integration), migrations,
+and config changes are not applied yet. Reproducible Phase 0 spike scripts are
+under `scripts/phase0/`; no dependency was added to `backend/requirements.txt`
+yet.
 
 ## 2. Current gap: v1 vs v2 target
 
@@ -217,17 +219,83 @@ engine from doc 06 remains the plan.
   retries).
 - Existing v1 backend tests remain green: 75 passed.
 
-## 5. Suggested next steps
+## 5. Phase 1 status (completed 2026-12-27)
 
-1. Write the Phase 1–6 implementation plan (per writing-plans workflow) from
-   docs 09/10, using the pinned dependencies/mapping above.
-2. Implement Phase 1 guardrail/contract foundation; keep v1 tests green.
-3. Implement Phase 2 gateway/tracer/checkpointer, then Phases 3–5; do not
-   switch default orchestrator until v2 evaluation gates and rollback check pass.
-4. Add the pinned dependencies to `backend/requirements.txt` in Phase 2 (not yet
-   applied).
+Phase 1 added the v2 contracts and deterministic guardrail foundation without
+changing the running v1 harness/service or adding dependencies.
 
-## 6. Known open items
+### 5.1 Files added/changed
+
+- `backend/app/analytics_agent/contracts.py`:
+  - v2 models: `AnalysisComplete`/`AnalysisGoalStatuses`/`AnalysisGoalEvidence`,
+    `InsightSet`/`GoalInsight`/`InsightGoals`/`EvidenceRequest`,
+    `QualityReview`/`QualityIssue`, `RunState`/request/versions/budget/plan/route
+    state models.
+  - type aliases/stages/routes: `AgentName`, `RunStage`, `RouteNode`,
+    `QualityRoute`, `GoalKey`, `GoalStatus`.
+  - allowlists: `AGENT_TOOL_ALLOWLIST` (tools + `complete_analysis` only for
+    Data Analyst), `REPAIR_ROUTE_ALLOWLIST`, `V2_TOOL_ARG_MODELS`; v1
+    `TOOL_ARG_MODELS` and `ReportDocument` 1.0 unchanged.
+- `backend/app/analytics_agent/guardrails/`:
+  - `models.py`, `engine.py`, `_util.py`: typed decisions/violations/events,
+    `GuardrailEngine`, context/recorder, precedence, fail-closed/fail-open,
+    shadow-mode for non-security rules only.
+  - `request.py`: request schema/control-char/length guards and policy-intent
+    flags (`write_intent`, `exfiltration_intent`,
+    `prompt_injection_suspected`).
+  - `model.py`: model pre/post guards (agent/model/tool allowlists, truncation,
+    disallowed tool calls, secret/CoT scans; ignores `reasoning_content`).
+  - `tool.py`: Data-Analyst-only tool guard, arg schema validation, SQL policy
+    delegation through `validate_sql_policy`.
+  - `evidence.py`: citation/evidence-path/scope checks, tool-result envelope
+    caps/scope/secret checks, persistence secret/CoT/size checks.
+  - `patterns.py`: shared deterministic secret/DSN, raw-SQL, write-confirmation,
+    CoT, and unsupported-claim patterns.
+  - `content.py`: insight/quality-review guardrails.
+  - `graph.py`: route allowlist, required handoff artifacts, loop/budget/cancel
+    guards.
+  - `report.py`: report guardrail adapter and finalize approval gate.
+- `backend/app/analytics_agent/validator.py`:
+  - `validate_report_v2`: runs v1 `validate_report` unchanged then adds v2
+    content scans (`GUARDRAIL_SECRET_LEAK_BLOCKED`,
+    `GUARDRAIL_REPORT_CONTENT_BLOCKED`, `REPORT_UNSUPPORTED_CLAIM`).
+  - `validate_insight_set`: schema/coverage/evidence/grounding/caveat/content
+    validation with `INSIGHT_*` codes.
+  - existing v1 `validate_report` behavior unchanged.
+- New additive tests:
+  - `tests/agent/test_v2_contracts.py`
+  - `tests/agent/test_guardrails_engine.py`
+  - `tests/agent/test_guardrails_request.py`
+  - `tests/agent/test_guardrails_model_tool_evidence.py`
+  - `tests/agent/test_validator_v2.py`
+  - `tests/agent/test_guardrails_content_graph_report.py`
+
+### 5.2 Verification
+
+- `cd backend && .venv/bin/python -m pytest -q` → **106 passed** in 18.26 s.
+- v1 tests remain green unchanged; no Python dependency added.
+- Guardrail exit cases covered: non-Data-Analyst tool blocked, error evidence
+  not citable, ungrounded insight/report rejected, forbidden claim/caveat/secret
+  checks, fail-closed internal errors, shadow only non-security rules.
+
+### 5.3 Scope not yet wired
+
+- Guardrail engine is not yet wired into `AnalyticsHarness`/service (Phase 3).
+- `validate_report_v2`/insight contracts are foundation only; v1 runtime still
+  uses `validate_report` and `finalize_report`.
+- LiteLLM gateway, Langfuse tracer, checkpointer, LangGraph graph, migration
+  `0003_agent_v2`, API/UI deltas, and evaluation suite remain Phases 2–5.
+
+## 6. Suggested next steps
+
+1. Write/execute Phase 2 task briefs from
+   `docs/superpowers/plans/2026-12-27-agent-v2-phase1-6.md`.
+2. Implement Phase 2 gateway/tracer/checkpointer; pin Phase 0 dependencies in
+   `backend/requirements.txt` there (not yet applied).
+3. Implement Phase 3 graph + guardrail wiring, then Phases 4–5; do not switch
+   default orchestrator until v2 evaluation gates and rollback check pass.
+
+## 7. Known open items
 
 - Full v1 golden evaluation suite is still not implemented; v2 depends on
   completing it as part of Phase 5.

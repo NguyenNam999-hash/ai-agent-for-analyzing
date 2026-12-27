@@ -8,7 +8,14 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from .contracts import GOAL_KEYS, ChartSpec, Claim, ReportDocument, TableSpec
+from .contracts import GOAL_KEYS, ChartSpec, Claim, InsightSet, ReportDocument, TableSpec
+from .guardrails.patterns import (
+    find_cot_artifacts,
+    find_raw_sql,
+    find_secret_leaks,
+    find_unsupported_claims,
+    find_write_confirmations,
+)
 
 FORBIDDEN_CLAIM_PATTERNS = [
     re.compile(r"\b(?:is|are|was|were)\s+(?:clearly\s+)?fraud(?:ulent)?\b", re.IGNORECASE),
@@ -69,23 +76,25 @@ def _check_evidence_path(
     location: str,
     violations: list[Violation],
     expect_array_objects: bool = False,
+    evidence_code: str = "REPORT_EVIDENCE_INVALID",
+    render_code: str = "REPORT_RENDER_SPEC_INVALID",
 ) -> tuple[bool, Any]:
     record = evidence_by_id.get(evidence_id)
     if record is None:
         violations.append(
-            Violation(location, "REPORT_EVIDENCE_INVALID", f"Evidence '{evidence_id}' does not exist in this run.")
+            Violation(location, evidence_code, f"Evidence '{evidence_id}' does not exist in this run.")
         )
         return False, None
     if record.get("status") != "ok":
         violations.append(
-            Violation(location, "REPORT_EVIDENCE_INVALID", f"Evidence '{evidence_id}' is not a successful result.")
+            Violation(location, evidence_code, f"Evidence '{evidence_id}' is not a successful result.")
         )
         return False, None
     if not (path == "/data" or path.startswith("/data/")):
         violations.append(
             Violation(
                 location,
-                "REPORT_EVIDENCE_INVALID",
+                evidence_code,
                 "Evidence path must point inside /data.",
                 hint="Use paths like /data/top_by_revenue/0/revenue_vnd.",
             )
@@ -95,18 +104,18 @@ def _check_evidence_path(
         value = resolve_pointer(record["payload"], path)
     except (KeyError, TypeError, IndexError):
         violations.append(
-            Violation(location, "REPORT_EVIDENCE_INVALID", f"Path '{path}' does not resolve in evidence '{evidence_id}'.")
+            Violation(location, evidence_code, f"Path '{path}' does not resolve in evidence '{evidence_id}'.")
         )
         return False, None
     if expect_array_objects:
         if not isinstance(value, list) or not value or not all(isinstance(item, dict) for item in value):
             violations.append(
-                Violation(location, "REPORT_RENDER_SPEC_INVALID", f"Path '{path}' must resolve to a non-empty array of objects.")
+                Violation(location, render_code, f"Path '{path}' must resolve to a non-empty array of objects.")
             )
             return False, value
     elif not _is_scalar(value):
         violations.append(
-            Violation(location, "REPORT_EVIDENCE_INVALID", f"Claim path '{path}' must resolve to a scalar value.")
+            Violation(location, evidence_code, f"Claim path '{path}' must resolve to a scalar value.")
         )
         return False, value
     return True, value
@@ -156,6 +165,8 @@ def _check_text_grounding(
     allowed: set[float],
     path: str,
     violations: list[Violation],
+    *,
+    code: str = "REPORT_UNGROUNDED_NUMBER",
 ) -> None:
     for raw, number, decimals in _numeric_tokens(text):
         tolerance = 0.5 * (10 ** (-decimals)) + 1e-6
@@ -168,7 +179,7 @@ def _check_text_grounding(
             violations.append(
                 Violation(
                     path,
-                    "REPORT_UNGROUNDED_NUMBER",
+                    code,
                     f"Number '{raw}' in text is not supported by cited evidence for this section.",
                     hint="Quote only numbers present in cited evidence; use tool-computed fields instead of deriving new numbers.",
                 )
@@ -180,6 +191,9 @@ def _validate_chart_spec(
     evidence_by_id: dict[str, dict[str, Any]],
     location: str,
     violations: list[Violation],
+    *,
+    evidence_code: str = "REPORT_EVIDENCE_INVALID",
+    render_code: str = "REPORT_RENDER_SPEC_INVALID",
 ) -> None:
     ok, rows = _check_evidence_path(
         evidence_id=spec.evidence_id,
@@ -188,19 +202,21 @@ def _validate_chart_spec(
         location=location,
         violations=violations,
         expect_array_objects=True,
+        evidence_code=evidence_code,
+        render_code=render_code,
     )
     if not ok:
         return
     keys = set(rows[0].keys())
     if spec.label_field is not None and spec.label_field not in keys:
         violations.append(
-            Violation(location, "REPORT_RENDER_SPEC_INVALID", f"label_field '{spec.label_field}' not found in chart data.")
+            Violation(location, render_code, f"label_field '{spec.label_field}' not found in chart data.")
         )
     if spec.value_fields is not None:
         for field_name in spec.value_fields:
             if field_name not in keys:
                 violations.append(
-                    Violation(location, "REPORT_RENDER_SPEC_INVALID", f"value_field '{field_name}' not found in chart data.")
+                    Violation(location, render_code, f"value_field '{field_name}' not found in chart data.")
                 )
 
 
@@ -377,6 +393,312 @@ def validate_report(
                 )
             )
 
+    if violations:
+        return None, violations
+    return document, []
+
+
+def _content_violations(
+    text: str,
+    *,
+    base_path: str,
+    secret_values: tuple[str, ...] = (),
+    insight: bool,
+) -> list[Violation]:
+    if not text.strip():
+        return []
+    violations: list[Violation] = []
+    if find_secret_leaks(text, secret_values):
+        violations.append(
+            Violation(
+                base_path,
+                "GUARDRAIL_SECRET_LEAK_BLOCKED",
+                "Secret or credential-like content detected in narrative output.",
+                hint="Remove credentials, DSNs, API keys and private values before finalizing.",
+            )
+        )
+    content_code = "INSIGHT_UNSUPPORTED_CLAIM" if insight else "GUARDRAIL_REPORT_CONTENT_BLOCKED"
+    if find_raw_sql(text):
+        violations.append(
+            Violation(
+                base_path,
+                content_code,
+                "Raw SQL text is not allowed in narrative output.",
+                hint="Reference evidence IDs/paths instead of embedding SQL.",
+            )
+        )
+    if find_write_confirmations(text):
+        violations.append(
+            Violation(
+                base_path,
+                content_code,
+                "Narrative claims a database write or modification occurred.",
+                hint="This agent is read-only; do not claim data was changed.",
+            )
+        )
+    if find_cot_artifacts(text):
+        violations.append(
+            Violation(
+                base_path,
+                content_code,
+                "Reasoning/chain-of-thought artifact detected in narrative output.",
+                hint="Return only concise findings and limitations, not hidden reasoning.",
+            )
+        )
+    unsupported = find_unsupported_claims(text)
+    if unsupported:
+        claim_code = "INSIGHT_UNSUPPORTED_CLAIM" if insight else "REPORT_UNSUPPORTED_CLAIM"
+        for kind in sorted(set(unsupported)):
+            violations.append(
+                Violation(
+                    base_path,
+                    claim_code,
+                    f"Narrative contains unsupported claim pattern: {kind}.",
+                    hint="Use evidence-grounded observations, review candidates, and explicit limitations.",
+                )
+            )
+    return violations
+
+
+def validate_report_v2(
+    raw_report: Any,
+    *,
+    run_mode: str,
+    language: str,
+    dataset_version: str,
+    as_of_date: str,
+    evidence_by_id: dict[str, dict[str, Any]],
+    secret_values: tuple[str, ...] = (),
+) -> tuple[ReportDocument | None, list[Violation]]:
+    """Run v1 report validation, then add v2 content scan without relaxing v1 checks."""
+    document, violations = validate_report(
+        raw_report,
+        run_mode=run_mode,
+        language=language,
+        dataset_version=dataset_version,
+        as_of_date=as_of_date,
+        evidence_by_id=evidence_by_id,
+    )
+    if violations or document is None:
+        return None, violations
+    parts = [item.text for item in document.executive_summary]
+    parts += document.limitations + document.methodology_notes
+    for goal_key in GOAL_KEYS:
+        goal = getattr(document.goals, goal_key)
+        parts.append(goal.summary)
+        parts += [finding.text for finding in goal.findings]
+        parts += goal.limitations
+    content_violations = _content_violations(
+        " ".join(parts),
+        base_path="report",
+        secret_values=secret_values,
+        insight=False,
+    )
+    if content_violations:
+        return None, content_violations
+    return document, []
+
+
+def validate_insight_set(
+    raw_insight: Any,
+    *,
+    run_mode: str,
+    evidence_by_id: dict[str, dict[str, Any]],
+    secret_values: tuple[str, ...] = (),
+) -> tuple[InsightSet | None, list[Violation]]:
+    """Validate structured observations before report generation."""
+    violations: list[Violation] = []
+    if isinstance(raw_insight, InsightSet):
+        document = raw_insight
+    else:
+        try:
+            document = InsightSet.model_validate(raw_insight)
+        except ValidationError as exc:
+            for error in exc.errors():
+                location = "insight." + ".".join(str(part) for part in error.get("loc", ()))
+                violations.append(
+                    Violation(location, "INSIGHT_SCHEMA_INVALID", str(error.get("msg", "Invalid value.")))
+                )
+            return None, violations
+
+    total_claims = 0
+    goal_evidence_ids: dict[str, set[str]] = {}
+    executive_ids: set[str] = set()
+
+    def _validate_claims(claims: list[Claim], location: str, sink: set[str] | None = None) -> None:
+        nonlocal total_claims
+        total_claims += len(claims)
+        for index, claim in enumerate(claims):
+            _check_evidence_path(
+                evidence_id=claim.evidence_id,
+                path=claim.path,
+                evidence_by_id=evidence_by_id,
+                location=f"{location}.claims[{index}]",
+                violations=violations,
+                evidence_code="INSIGHT_EVIDENCE_INVALID",
+                render_code="INSIGHT_EVIDENCE_INVALID",
+            )
+            if sink is not None:
+                sink.add(claim.evidence_id)
+
+    for item_index, item in enumerate(document.executive_summary):
+        _validate_claims(item.claims, f"insight.executive_summary[{item_index}]", executive_ids)
+
+    for goal_key in GOAL_KEYS:
+        goal = getattr(document.goal_insights, goal_key)
+        base = f"insight.goals.{goal_key}"
+        refs: set[str] = set()
+        goal_evidence_ids[goal_key] = refs
+        if goal.status == "not_requested":
+            if run_mode == "full":
+                violations.append(
+                    Violation(base, "INSIGHT_SCHEMA_INVALID", "Full mode cannot mark a goal not_requested.")
+                )
+            if goal.summary or goal.findings or goal.tables or goal.charts:
+                violations.append(
+                    Violation(
+                        base,
+                        "INSIGHT_SCHEMA_INVALID",
+                        "not_requested goals must have empty summary, findings, tables and charts.",
+                    )
+                )
+            continue
+        if goal.status in ("ok", "partial") and not goal.findings:
+            violations.append(
+                Violation(
+                    f"{base}.findings",
+                    "INSIGHT_SCHEMA_INVALID",
+                    f"Goal '{goal_key}' with status '{goal.status}' needs at least one finding.",
+                )
+            )
+        if goal.status in ("insufficient_data", "not_supported"):
+            if not goal.summary:
+                violations.append(
+                    Violation(
+                        f"{base}.summary",
+                        "INSIGHT_SCHEMA_INVALID",
+                        "insufficient_data/not_supported needs an explanatory summary.",
+                    )
+                )
+            if not goal.limitations:
+                violations.append(
+                    Violation(
+                        f"{base}.limitations",
+                        "INSIGHT_UNSUPPORTED_CLAIM",
+                        "insufficient_data/not_supported needs at least one limitation.",
+                    )
+                )
+        if goal.status == "partial" and not goal.limitations:
+            violations.append(
+                Violation(
+                    f"{base}.limitations",
+                    "INSIGHT_UNSUPPORTED_CLAIM",
+                    "partial goals need at least one limitation.",
+                )
+            )
+        if not goal.summary and goal.status in ("ok", "partial"):
+            violations.append(
+                Violation(f"{base}.summary", "INSIGHT_SCHEMA_INVALID", "Non-empty summary is required.")
+            )
+        for finding_index, finding in enumerate(goal.findings):
+            _validate_claims(finding.claims, f"{base}.findings[{finding_index}]", refs)
+        for table_index, table in enumerate(goal.tables):
+            location = f"{base}.tables[{table_index}]"
+            ok, _ = _check_evidence_path(
+                evidence_id=table.evidence_id,
+                path=table.path,
+                evidence_by_id=evidence_by_id,
+                location=location,
+                violations=violations,
+                expect_array_objects=True,
+                evidence_code="INSIGHT_EVIDENCE_INVALID",
+                render_code="INSIGHT_EVIDENCE_INVALID",
+            )
+            if ok:
+                refs.add(table.evidence_id)
+        for chart_index, chart in enumerate(goal.charts):
+            location = f"{base}.charts[{chart_index}]"
+            _validate_chart_spec(
+                chart,
+                evidence_by_id,
+                location,
+                violations,
+                evidence_code="INSIGHT_EVIDENCE_INVALID",
+                render_code="INSIGHT_EVIDENCE_INVALID",
+            )
+            refs.add(chart.evidence_id)
+
+    if total_claims > 200:
+        violations.append(
+            Violation("insight", "INSIGHT_SCHEMA_INVALID", "Insight set has too many claims (limit 200).")
+        )
+
+    allowed_scope = set(SCOPE_YEARS)
+    exec_allowed = set(allowed_scope)
+    for evidence_id in executive_ids:
+        record = evidence_by_id.get(evidence_id)
+        if record and record.get("status") == "ok":
+            _collect_evidence_numbers(record["payload"], exec_allowed)
+    for item_index, item in enumerate(document.executive_summary):
+        _check_text_grounding(
+            item.text,
+            exec_allowed,
+            f"insight.executive_summary[{item_index}].text",
+            violations,
+            code="INSIGHT_UNGROUNDED_NUMBER",
+        )
+
+    for goal_key in GOAL_KEYS:
+        goal = getattr(document.goal_insights, goal_key)
+        if goal.status == "not_requested":
+            continue
+        allowed = set(allowed_scope)
+        for evidence_id in goal_evidence_ids.get(goal_key, set()):
+            record = evidence_by_id.get(evidence_id)
+            if record and record.get("status") == "ok":
+                _collect_evidence_numbers(record["payload"], allowed)
+        base = f"insight.goals.{goal_key}"
+        if goal.summary:
+            _check_text_grounding(
+                goal.summary, allowed, f"{base}.summary", violations, code="INSIGHT_UNGROUNDED_NUMBER"
+            )
+        for finding_index, finding in enumerate(goal.findings):
+            _check_text_grounding(
+                finding.text,
+                allowed,
+                f"{base}.findings[{finding_index}].text",
+                violations,
+                code="INSIGHT_UNGROUNDED_NUMBER",
+            )
+
+    parts = [item.text for item in document.executive_summary]
+    parts += document.limitations + document.methodology_notes
+    for goal_key in GOAL_KEYS:
+        goal = getattr(document.goal_insights, goal_key)
+        parts.append(goal.summary)
+        parts += [finding.text for finding in goal.findings]
+        parts += goal.limitations
+    combined = " ".join(parts)
+    lowered = combined.lower()
+    if run_mode == "full" and not any(
+        keyword in lowered for keyword in ("benchmark", "synthetic", "not real")
+    ):
+        violations.append(
+            Violation(
+                "insight.limitations",
+                "INSIGHT_UNSUPPORTED_CLAIM",
+                "Full-mode insights must state the synthetic benchmark limitation.",
+                hint="Add a limitation such as: this is a synthetic benchmark derived from UK Online Retail II, not real Vietnamese consumer data.",
+            )
+        )
+    violations.extend(
+        _content_violations(
+            combined,
+            base_path="insight",
+            secret_values=secret_values,
+            insight=True,
+        )
+    )
     if violations:
         return None, violations
     return document, []
