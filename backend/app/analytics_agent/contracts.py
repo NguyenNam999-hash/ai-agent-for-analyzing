@@ -394,6 +394,8 @@ class RunState(StrictModel):
     quality_review: QualityReview | None = None
     validator_approved: bool = False
     validation_violations: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
+    rendered: dict[str, Any] | None = None
+    report_markdown: str | None = None
     guardrail_events: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
     route_history: list[RouteRecord] = Field(default_factory=list, max_length=100)
     final_status: Literal["completed", "failed", "cancelled"] | None = None

@@ -18,7 +18,9 @@ ROUTE_ALLOWLIST: dict[str, frozenset[str]] = {
     "policy_refusal": frozenset({"renderer", "fail"}),
     "data_analyst": frozenset({"evidence_gate", "data_analyst", "fail"}),
     "evidence_gate": frozenset({"insight_generator", "data_analyst", "fail"}),
-    "insight_generator": frozenset({"insight_guard", "data_analyst", "insight_generator", "fail"}),
+    "insight_generator": frozenset(
+        {"insight_guard", "report_generator", "data_analyst", "insight_generator", "fail"}
+    ),
     "insight_guard": frozenset({"report_generator", "insight_generator", "data_analyst", "fail"}),
     "report_generator": frozenset({"quality_checker", "report_generator", "fail"}),
     "quality_checker": frozenset(

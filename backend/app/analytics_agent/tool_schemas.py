@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .contracts import TOOL_ARG_MODELS
+from .contracts import COMPLETE_ANALYSIS_TOOL, TOOL_ARG_MODELS, V2_TOOL_ARG_MODELS
 
 TOOL_ORDER = (
     "get_dataset_semantics",
@@ -61,6 +61,25 @@ TOOL_DESCRIPTIONS = {
 }
 
 
+V2_DATA_ANALYST_TOOL_ORDER = (
+    "get_dataset_semantics",
+    "run_sql",
+    "product_preferences",
+    "seasonal_profile",
+    "customer_segments",
+    "purchase_trends",
+    "detect_anomalies",
+    "market_basket",
+    COMPLETE_ANALYSIS_TOOL,
+)
+
+COMPLETE_ANALYSIS_DESCRIPTION = (
+    "Submit AnalysisComplete and finish the Data Analyst stage. Call this ALONE in its turn, "
+    "after all data tools. Include all six goal statuses and successful evidence ids per goal; "
+    "the graph routes to insight generation or bounded follow-up."
+)
+
+
 def build_tool_schemas() -> list[dict]:
     tools: list[dict] = []
     for name in TOOL_ORDER:
@@ -71,6 +90,28 @@ def build_tool_schemas() -> list[dict]:
                 "function": {
                     "name": name,
                     "description": TOOL_DESCRIPTIONS[name],
+                    "parameters": model.model_json_schema(),
+                },
+            }
+        )
+    return tools
+
+
+def build_data_analyst_tool_schemas() -> list[dict]:
+    tools: list[dict] = []
+    for name in V2_DATA_ANALYST_TOOL_ORDER:
+        model = V2_TOOL_ARG_MODELS[name]
+        description = (
+            COMPLETE_ANALYSIS_DESCRIPTION
+            if name == COMPLETE_ANALYSIS_TOOL
+            else TOOL_DESCRIPTIONS[name]
+        )
+        tools.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "description": description,
                     "parameters": model.model_json_schema(),
                 },
             }

@@ -1,7 +1,7 @@
 # 11 — Implementation Status (v2)
 
 Status date: 2026-12-27  
-Scope: **v2 design approved; Phase 0 spikes + Phase 1 contracts/guardrails + Phase 2 gateway/tracer/checkpointer foundations implemented; v2 multi-agent graph/service runtime not wired yet.**
+Scope: **v2 design approved; Phase 0 spikes + Phase 1 contracts/guardrails + Phase 2 gateway/tracer/checkpointer + Phase 3 LangGraph multi-agent graph/nodes implemented; service/worker/API persistence wiring not done yet.**
 
 Current runtime: v1 MVP as documented in
 [`../agent-v1/09-implementation-status.md`](../agent-v1/09-implementation-status.md).
@@ -52,11 +52,11 @@ All docs written:
 - `10-delivery-plan.md`
 - `11-implementation-status.md`
 
-Phase 1 contracts/guardrails and Phase 2 gateway/tracer/checkpointer foundations
-now exist (see sections 5–6). v2 graph/service wiring, migrations, and config
-changes are not applied yet. Reproducible Phase 0 spike scripts are under
-`scripts/phase0/`; v2 dependencies are now pinned in `backend/requirements.txt`
-and installed in `backend/.venv`.
+Phase 1 contracts/guardrails, Phase 2 gateway/tracer/checkpointer, and Phase 3
+LangGraph graph/nodes now exist (see sections 5–7). Service/worker/API wiring,
+migrations, and config changes are not applied yet. Reproducible Phase 0 spike
+scripts are under `scripts/phase0/`; v2 dependencies are pinned in
+`backend/requirements.txt` and installed in `backend/.venv`.
 
 ## 2. Current gap: v1 vs v2 target
 
@@ -349,25 +349,114 @@ to them.
 
 ### 6.3 Not yet wired
 
-- `AgentModelConfig`/`LiteLLMGateway` are not yet called by `AnalyticsHarness`
-  or graph nodes.
-- `LangfuseTracer` is not yet constructed from app settings/worker; `Settings`
-  lacks v2 tracer/checkpointer config fields.
-- `build_checkpointer` expects a settings object with `agent_checkpointer`;
-  production config wiring lands in Phase 3/4.
-- No graph nodes, migration `0003_agent_v2`, API/UI deltas, or evaluation suite
-  yet; those remain Phases 3–5.
+- `AgentModelConfig`/`LiteLLMGateway` are called by Phase 3 graph nodes with
+  injected `NodeDeps`; v1 `AnalyticsHarness` still uses its v1 client and is not
+  switched.
+- `LangfuseTracer` is wired through `RuntimeHooks.tracer`/`trace_context` in
+  NodeRuntime and `graph_callbacks()` in `build_graph`, but production service
+  construction/run context (`start_run`/`finish_run`/flush) lands in Phase 4.
+- `build_checkpointer` is accepted by `build_graph(...)`; service config selects
+  it in Phase 4 (`Settings` still lacks v2 checkpointer/tracer fields).
+- No service/worker integration, migration `0003_agent_v2`, API/UI deltas, or
+  evaluation suite yet; those remain Phases 4–5.
 
-## 7. Suggested next steps
+## 7. Phase 3 status (completed 2026-12-27)
 
-1. Execute Phase 3 tasks from
-   `docs/superpowers/plans/2026-12-27-agent-v2-phase1-6.md`: graph state/routing/node
-   wrapper, four-agent nodes, graph builder + fake-gateway tests.
-2. Wire guardrails, gateway, tracer, and checkpointer into graph wrapper/service;
-   keep `legacy_loop` rollback until Phase 5 gates pass.
-3. Then Phases 4–5: migration/API/UI, golden eval, cutover.
+Phase 3 implemented the LangGraph state/routing/wrapper, all four agent nodes
+plus deterministic guard/render nodes, and the compiled graph builder. Fake-
+gateway tests cover full/question paths and repair/follow-up loops; a live
+end-to-end targeted smoke completed through the real tools/LiteLLM gateway.
 
-## 8. Known open items
+### 7.1 Files added/changed
+
+- `backend/app/analytics_agent/graph/state.py`:
+  - `GraphState` typed state, `initial_state`, `state_from_run_state`,
+    `state_to_run_state`, bounded reducers (`merge_evidence_refs`,
+    `append_route_history`, `append_guardrail_events`; limits 200/100/100).
+- `backend/app/analytics_agent/graph/routing.py`:
+  - deterministic routers for all 9 graph sources, `ROUTERS`,
+    `quality_repair_route`, `repair_route_for_violations`; repair/follow-up/
+    budget mapping consistent with `ROUTE_ALLOWLIST`.
+- `backend/app/analytics_agent/graph/wrapper.py`:
+  - `RuntimeHooks`, `NodeRuntime` (`check_limits`, `execute`, `evaluate_guardrail`),
+    `wrap_node`: cancel/timeout/budget guards, run events, Langfuse trace spans/
+    guardrail hooks, current_node updates.
+- `backend/app/analytics_agent/graph/nodes/`:
+  - `__init__.py`: `NodeDeps`, budget/evidence/context/structured-output helpers.
+  - `input_guard.py`, `refusal.py`: policy flags + safe refusal
+    (`POLICY_ACTION_NOT_SUPPORTED`, no tools/gateway calls).
+  - `data_analyst.py`: bounded tool loop with v2 tool schemas (no
+    `finalize_report`), guardrail-checked tools, SQL/curated execution,
+    error-evidence observations, `complete_analysis` alone validation and
+    full/question evidence coverage.
+  - `insight_generator.py`: tool-less structured `InsightSet` with repair loop,
+    guardrail validation, follow-up count tracking.
+  - `report_generator.py`: tool-less structured `ReportDocument` composition
+    with validation repair feedback.
+  - `quality_checker.py`: tool-less structured `QualityReview` pass/revise/block
+    handling and repair-count tracking.
+  - `validate.py`: deterministic evidence gate and `validate_report_v2`
+    validator node with repair count/approval state.
+  - `render.py`, `finalize.py`: validator-approved deterministic render/Markdown
+    and finalize gate.
+- `backend/app/analytics_agent/graph/builder.py`:
+  - `build_graph(deps, checkpointer=..., recursion_limit=60)` compiling
+    `GraphState` with all nodes/conditional routes, fail terminal, checkpointer
+    and tracer `graph_callbacks()` wiring.
+  - `resolve_orchestrator(settings)` with `legacy_loop` /
+    `langgraph_multi_agent` (default v2, unknown value raises).
+- `backend/app/analytics_agent/prompts.py`: `V2_AGENT_PROMPTS` for all four
+  agents + `build_v2_messages` stable system/user prefix helper.
+- `backend/app/analytics_agent/tool_schemas.py`: `build_data_analyst_tool_schemas`
+  with `complete_analysis` and no `finalize_report`.
+- `backend/app/analytics_agent/contracts.py` / `graph/state.py`: added
+  `rendered`/`report_markdown` state fields.
+- `backend/app/analytics_agent/guardrails/graph.py`: aligned
+  `ROUTE_ALLOWLIST["insight_generator"]` with direct `report_generator` route.
+- Tests:
+  - `tests/agent/test_graph_routing.py`
+  - `tests/agent/test_graph_nodes.py`
+  - `tests/agent/test_graph_v2.py`
+
+### 7.2 Verification
+
+- `cd backend && .venv/bin/python -m pytest -q` → **146 passed** in 19.66 s.
+- Fake-gateway compiled-graph tests cover: full six-goal happy path with
+  in-memory checkpointer and events/tracer hooks; targeted question path;
+  insight follow-up loop back to Data Analyst; quality revise repair loop;
+  validator repair loop; policy refusal; cancellation; recursion limit; tool
+  schema allowlist; no reasoning/secrets/DSN in state/events/checkpoint.
+- **Live targeted smoke** (real `LiteLLMGateway`, real read-only tools/DB,
+  four agents, in-memory checkpointer, no API/UI): first attempt hit
+  `BUDGET_EXHAUSTED` after 132 s from repeated insight schema repair; retry
+  completed in **58.9 s**, 6 model turns, 2 tool calls, 1 evidence, cost
+  **$0.01048**, 1 repair (`INSIGHT_SCHEMA_INVALID` fixed), quality `pass`,
+  report mode `question` with `product_preferences=ok` and other five goals
+  `not_requested`. Insight strict-schema stability remains a Phase 5 eval item.
+
+### 7.3 Scope not yet wired
+
+- v1 service/worker still runs `AnalyticsHarness`; `AGENT_ORCHESTRATOR` is not
+  yet read from `Settings`, and no v2 run persistence/events/checkpointer table
+  wiring exists.
+- `LangfuseTracer.start_run/finish_run/flush` and `build_checkpointer` service
+  lifecycle are not invoked by the worker yet; graph tests exercise hooks and
+  builder checkpointer injection.
+- No Alembic migration `0003_agent_v2`, API fields/events endpoint, UI stage
+  timeline, or golden evaluation suite yet.
+
+## 8. Suggested next steps
+
+1. Execute Phase 4 tasks from
+   `docs/superpowers/plans/2026-12-27-agent-v2-phase1-6.md`: migration
+   `0003_agent_v2`, repository/events, service/worker graph + tracer/checkpointer
+   wiring, additive API fields/events endpoint, frontend stage UI.
+2. Add `Settings` fields for v2 orchestrator/checkpointer/tracer/versions and
+   wire `LangfuseTracer` run lifecycle with fail-open flush.
+3. Keep `legacy_loop` rollback until Phase 5 evaluation gates pass; then
+   migration/API/UI follow.
+
+## 9. Known open items
 
 - Full v1 golden evaluation suite is still not implemented; v2 depends on
   completing it as part of Phase 5.
