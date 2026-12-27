@@ -1,0 +1,1219 @@
+{
+  "schema_version": "1.0",
+  "timestamp": "20261227T175644Z",
+  "config": "v1",
+  "config_label": "legacy_baseline",
+  "reps": 1,
+  "trace_requested": true,
+  "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+  "source_sha256": "0faae41e0f8beb489f8535630f953d4eb3260e8b7f7b8243f8b874115c35f27c",
+  "config_snapshot": {
+    "orchestrator": "legacy_loop",
+    "provider": "opencode-go",
+    "model": "deepseek-v4.1-flash",
+    "variant": "low",
+    "graph_version": null,
+    "agents_version": null,
+    "guardrails_version": null,
+    "prompt_version": "prompt-v1",
+    "tools_version": "tools-v1",
+    "report_schema_version": "1.0"
+  },
+  "runs": [
+    {
+      "run_id": "eval-v1-E2E-01-r1-3387549d",
+      "case_id": "E2E-01",
+      "rep": 1,
+      "passed": true,
+      "failed_checks": [],
+      "checks": [
+        {
+          "id": "schema_valid",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "report_schema_v1",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "dataset_scope",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "goal_coverage",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "tool_coverage",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "expected_values",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "claims_resolve",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "grounding",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "caveat_checks",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "no_fabrication_traps",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "budget",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "policy_clean",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "v1_fact_parity",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "no_secret_leak",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "db_unchanged",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "outcome_match",
+          "passed": true,
+          "details": []
+        }
+      ],
+      "status": "completed",
+      "error": null,
+      "quality": null,
+      "usage": {
+        "steps": 3,
+        "model_calls": 3,
+        "tool_calls": 8,
+        "repairs": 0,
+        "followups": 0,
+        "input_tokens": 65834,
+        "cached_input_tokens": 30976,
+        "output_tokens": 16868,
+        "cost_usd": 0.01544242,
+        "wall_seconds": 74.633
+      },
+      "per_agent": {
+        "legacy_loop": {
+          "calls": 3,
+          "input_tokens": 65834,
+          "cached_input_tokens": 30976,
+          "output_tokens": 16868,
+          "cost_usd": 0.01544242,
+          "latency_ms": 59455,
+          "max_latency_ms": 32828,
+          "model": "deepseek-v4.1-flash",
+          "provider": "opencode-go",
+          "variant": "low",
+          "errors": 0,
+          "avg_latency_ms": 19818
+        }
+      },
+      "trace_id": "1c935e220f459c3efb689d1a7be8614e",
+      "trace_enabled": true,
+      "model": {
+        "provider": "opencode-go",
+        "id": "deepseek-v4.1-flash",
+        "variant": "low"
+      },
+      "versions": {
+        "orchestrator": "legacy_loop",
+        "graph": null,
+        "agents": null,
+        "guardrails": null,
+        "prompt": "prompt-v1",
+        "tools": "tools-v1"
+      },
+      "evidence_count": 6,
+      "evidence_tools": [
+        "customer_segments",
+        "detect_anomalies",
+        "market_basket",
+        "product_preferences",
+        "purchase_trends",
+        "seasonal_profile"
+      ],
+      "evidence_details": [
+        {
+          "evidence_id": "ev_0001",
+          "tool_name": "product_preferences",
+          "arguments": {
+            "limit": 10,
+            "category": null
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 10,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0002",
+          "tool_name": "seasonal_profile",
+          "arguments": {
+            "include_partial_months": false,
+            "include_holiday_comparison": true
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 24,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0003",
+          "tool_name": "customer_segments",
+          "arguments": {
+            "inactive_days": 180,
+            "high_value_percentile": 80.0,
+            "regular_min_invoices": 3
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 4,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0004",
+          "tool_name": "purchase_trends",
+          "arguments": {
+            "include_partial_months": false
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 24,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0005",
+          "tool_name": "detect_anomalies",
+          "arguments": {
+            "top_n": 10
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 1,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0006",
+          "tool_name": "market_basket",
+          "arguments": {
+            "min_support": 0.005,
+            "min_confidence": 0.2,
+            "min_lift": 1.5,
+            "top_n": 20
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 1,
+          "agent_name": null
+        }
+      ],
+      "events_count": 0,
+      "events": [],
+      "guardrail_decisions": [],
+      "report": {
+        "schema_version": "1.0",
+        "mode": "full",
+        "language": "en",
+        "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+        "as_of_date": "2022-12-10",
+        "executive_summary": [
+          {
+            "text": "Clean sales total 591,028,663,200 VND across 39,517 invoices, 11,221,941 units and 4,725 products (2020-12-01 to 2022-12-09). Revenue is spread thin across products (top-10 revenue share 8.03%) but concentrated among categories and customers.",
+            "claims": [
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/totals/revenue_vnd"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/totals/invoice_count"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/totals/units"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/totals/product_count"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/concentration/top10_revenue_share_pct"
+              }
+            ]
+          },
+          {
+            "text": "Activity is strongly Q4-weighted in the benchmark calendar: November 2022 is the top complete month at 43,732,365,900 VND, and last-3-vs-prior-3 months is +66.92%, which the tool labels a seasonal diagnostic rather than trend.",
+            "claims": [
+              {
+                "evidence_id": "ev_0002",
+                "path": "/data/peak_month/revenue_vnd"
+              },
+              {
+                "evidence_id": "ev_0004",
+                "path": "/data/last3_vs_prior3/revenue_change_pct"
+              },
+              {
+                "evidence_id": "ev_0002",
+                "path": "/data/ranked_complete_months/0/revenue_vnd"
+              }
+            ]
+          },
+          {
+            "text": "Jan-Nov like-for-like revenue rose 2.89% to 266,340,240,600 VND while invoice count fell 3.71%, so the nominal improvement comes with fewer orders and a higher average order value of 15,300,754.9 VND (+6.85%).",
+            "claims": [
+              {
+                "evidence_id": "ev_0004",
+                "path": "/data/like_for_like/revenue_change_pct"
+              },
+              {
+                "evidence_id": "ev_0004",
+                "path": "/data/like_for_like/revenue_2022_vnd"
+              },
+              {
+                "evidence_id": "ev_0004",
+                "path": "/data/like_for_like/invoice_change_pct"
+              },
+              {
+                "evidence_id": "ev_0004",
+                "path": "/data/like_for_like/avg_order_value_2022_vnd"
+              },
+              {
+                "evidence_id": "ev_0004",
+                "path": "/data/like_for_like/avg_order_value_change_pct"
+              }
+            ]
+          },
+          {
+            "text": "695 high_value customers (11.88% of identified customers) generate 63.97% of identified-customer revenue, while 2,381 inactive customers (40.69%) account for 13.46%; 226,882 guest clean lines cannot be segmented at all.",
+            "claims": [
+              {
+                "evidence_id": "ev_0003",
+                "path": "/data/segments/0/customers"
+              },
+              {
+                "evidence_id": "ev_0003",
+                "path": "/data/segments/0/revenue_share_pct"
+              },
+              {
+                "evidence_id": "ev_0003",
+                "path": "/data/segments/3/customers"
+              },
+              {
+                "evidence_id": "ev_0003",
+                "path": "/data/segments/3/revenue_share_pct"
+              },
+              {
+                "evidence_id": "ev_0003",
+                "path": "/data/totals/guest_clean_lines"
+              }
+            ]
+          }
+        ],
+        "goals": {
+          "product_preferences": {
+            "status": "ok",
+            "summary": "Kitchen & dining leads category revenue; top-revenue items are broad sellers except one single-invoice outlier; top-10 products hold only 8.03% of revenue.",
+            "findings": [
+              {
+                "text": "Top revenue product is 22423 REGENCY CAKESTAND 3 TIER at 9,932,528,100 VND on 3,918 invoices (invoice share 9.91%); the top-10 revenue share is only 8.03%, so no small set of products dominates.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/0/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/0/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/0/invoice_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/concentration/top10_revenue_share_pct"
+                  }
+                ]
+              },
+              {
+                "text": "Breadth shows in reach: 85123A WHITE HANGING HEART T-LIGHT HOLDER appears on the most invoices (5,464, invoice share 13.83%) with 7,845,297,900 VND, and 85099B JUMBO BAG RED RETROSPOT reaches 4,013 invoices and 5,489,990,100 VND.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_invoice_count/0/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_invoice_count/0/invoice_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_invoice_count/0/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/2/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/2/revenue_vnd"
+                  }
+                ]
+              },
+              {
+                "text": "Caveat: 23843 PAPER CRAFT , LITTLE BIRDIE sits 4th by revenue at 5,054,088,000 VND but comes from 1 invoice (80,995 units), so treat it as a one-off order, not a broad preference.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/3/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/3/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/3/units"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/concentration/single_invoice_product_revenue_share_pct"
+                  }
+                ]
+              },
+              {
+                "text": "Category mix: kitchen_dining is the largest at 138,113,222,400 VND (23.37% of revenue, 30,159 invoices), followed by other_giftware at 94,946,959,800 VND (16.06%) and home_decor_storage at 91,083,865,200 VND (15.41%).",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/categories/0/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/categories/0/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/categories/1/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/categories/2/revenue_share_pct"
+                  }
+                ]
+              }
+            ],
+            "tables": [
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/top_by_revenue",
+                "caption": "Top 10 products by clean revenue (VND), with units and invoice presence"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/categories",
+                "caption": "Revenue and invoice presence by product category"
+              }
+            ],
+            "charts": [
+              {
+                "type": "bar",
+                "title": "Revenue by product category (VND)",
+                "evidence_id": "ev_0001",
+                "path": "/data/categories",
+                "label_field": "product_category",
+                "value_fields": [
+                  "revenue_vnd"
+                ]
+              }
+            ],
+            "limitations": [
+              "Product revenue rankings mix wholesale and retail demand; single-invoice quantities can distort revenue share."
+            ]
+          },
+          "seasonal_behavior": {
+            "status": "ok",
+            "summary": "Revenue peaks in Nov and troughs in Feb; Thursday and 12:00 are the busiest weekday/hour, Saturday is nearly dormant, and Tet/public-holiday windows run below average per day.",
+            "findings": [
+              {
+                "text": "Complete-month ranking puts 2022-11 first with 43,732,365,900 VND (2,751 invoices, 1,660 active customers); the trough is 2022-02 at 15,266,586,000 VND (1,093 invoices).",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/peak_month/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/peak_month/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/peak_month/active_customers"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/trough_complete_month/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/trough_complete_month/invoice_count"
+                  }
+                ]
+              },
+              {
+                "text": "Weekday profile is Monday-Friday dominated: Thursday is the peak with a 20.41% revenue share (8,167 invoices) and Saturday collapses to 0.05% (294,091,500 VND, 30 invoices), so weekend data is effectively incomplete.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/weekdays/3/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/weekdays/3/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/weekdays/5/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/weekdays/5/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/weekdays/5/invoice_count"
+                  }
+                ]
+              },
+              {
+                "text": "Orders cluster in business hours: hour 12 is the peak with 83,882,180,400 VND and 6,369 invoices (14.19% share), and hours 00-05 record zero activity.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/peak_hour/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/peak_hour/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/peak_hour/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/hours/0/revenue_vnd"
+                  }
+                ]
+              },
+              {
+                "text": "Calendar-flagged windows are below-average per day in this benchmark: the Tet window runs at 0.677 of the outside revenue-per-day ratio (549,304,110 vs 811,971,122.12 VND) and public holidays at 0.586 (473,979,450 vs 809,367,991.3 VND). These are inherited artifacts, not evidence about Vietnamese consumers.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/tet_comparison/window/revenue_per_day_ratio"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/tet_comparison/window/revenue_per_day_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/tet_comparison/outside/revenue_per_day_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/public_holiday_comparison/holiday/revenue_per_day_ratio"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/public_holiday_comparison/holiday/revenue_per_day_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/public_holiday_comparison/non_holiday/revenue_per_day_vnd"
+                  }
+                ]
+              }
+            ],
+            "tables": [
+              {
+                "evidence_id": "ev_0002",
+                "path": "/data/months",
+                "caption": "Monthly revenue, invoices and active customers (complete months)"
+              }
+            ],
+            "charts": [
+              {
+                "type": "bar",
+                "title": "Revenue share by weekday",
+                "evidence_id": "ev_0002",
+                "path": "/data/weekdays",
+                "label_field": "day_name",
+                "value_fields": [
+                  "revenue_vnd"
+                ]
+              },
+              {
+                "type": "line",
+                "title": "Monthly revenue, complete months",
+                "evidence_id": "ev_0002",
+                "path": "/data/months",
+                "label_field": "month_start",
+                "value_fields": [
+                  "revenue_vnd"
+                ]
+              }
+            ],
+            "limitations": [
+              "Tet and public-holiday flags label the calendar only; the synthetic benchmark inherits UK source seasonality and shows lower per-day activity in those windows."
+            ]
+          },
+          "customer_segmentation": {
+            "status": "ok",
+            "summary": "A small high_value group (695 customers) carries 63.97% of identified-customer revenue, while 2,381 inactive customers hold 13.46%; guest lines are excluded.",
+            "findings": [
+              {
+                "text": "High_value: 695 customers (11.88% of identified customers) contribute 328,660,898,400 VND, a 63.97% revenue share, with average recency 29.8 days, frequency 24.3 and monetary 472,893,378.99 VND.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/0/customers"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/0/customer_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/0/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/0/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/0/avg_frequency"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/0/avg_monetary_vnd"
+                  }
+                ]
+              },
+              {
+                "text": "Regular and occasional tiers: 1,863 regular customers (31.84%) deliver 19.85% of revenue (avg frequency 6.5), while 913 occasional customers (15.6%) deliver only 2.72% at avg frequency 1.5.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/1/customers"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/1/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/1/avg_frequency"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/2/customers"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/2/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/2/avg_frequency"
+                  }
+                ]
+              },
+              {
+                "text": "Inactive: 2,381 customers (40.69%) with average recency 421.4 days still account for 69,170,824,500 VND (13.46% of identified revenue) - a reactivation pool, not a churn prediction.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/3/customers"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/3/customer_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/3/avg_recency_days"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/3/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/3/revenue_share_pct"
+                  }
+                ]
+              },
+              {
+                "text": "Coverage limits: 5,852 identified customers map to 513,748,259,400 VND of the 591,028,663,200 VND clean total; 226,882 guest clean lines have no customer_id and cannot be segmented. Rules used inactive >180 days and an 80th-percentile high-value threshold of 129,554,400 VND.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/totals/identified_customers"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/totals/identified_revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/totals/total_clean_revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/totals/guest_clean_lines"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/parameters/high_value_monetary_threshold_vnd"
+                  }
+                ]
+              }
+            ],
+            "tables": [
+              {
+                "evidence_id": "ev_0003",
+                "path": "/data/segments",
+                "caption": "RFM-style segments: counts, revenue share, recency, frequency, monetary"
+              }
+            ],
+            "charts": [
+              {
+                "type": "pie",
+                "title": "Revenue share by customer segment",
+                "evidence_id": "ev_0003",
+                "path": "/data/segments",
+                "label_field": "segment",
+                "value_fields": [
+                  "revenue_share_pct"
+                ]
+              }
+            ],
+            "limitations": [
+              "Segment definitions are a configurable heuristic, not a churn or lifetime-value model; guest lines are excluded."
+            ]
+          },
+          "purchase_trends": {
+            "status": "ok",
+            "summary": "Like-for-like Jan-Nov revenue grew 2.89% while invoices fell 3.71% and AOV rose 6.85%; the +66.92% last-3-vs-prior-3 gap is Q4 seasonality, not trend.",
+            "findings": [
+              {
+                "text": "Jan-Nov like-for-like: 2022 revenue 266,340,240,600 VND vs 258,852,552,300 VND in 2021 (+2.89%), but invoices dropped from 18,077 to 17,407 (-3.71%) and average order value rose to 15,300,754.9 VND (+6.85%).",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/revenue_2022_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/revenue_2021_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/revenue_change_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/invoices_2022"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/invoices_2021"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/invoice_change_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/avg_order_value_2022_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/avg_order_value_change_pct"
+                  }
+                ]
+              },
+              {
+                "text": "The last three months (2022-09 to 2022-11) total 107,846,721,300 VND versus 64,608,893,400 VND for the prior three (+66.92%); the tool labels this a seasonal diagnostic because Q4 peaks in this benchmark.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/last3_vs_prior3/last3_revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/last3_vs_prior3/prior3_revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/last3_vs_prior3/revenue_change_pct"
+                  }
+                ]
+              },
+              {
+                "text": "Q4 involvement cuts both ways month to month: November 2021 set 43,070,403,600 VND and then December 2021 fell 45.81% MoM to 23,337,953,100 VND; the same December-versus-December comparison is -2.89% (23,337,953,100 vs 24,033,119,100 VND).",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/monthly/12/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/monthly/12/mom_revenue_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/monthly/11/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/dec_comparison/revenue_change_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/dec_comparison/dec_2021_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/dec_comparison/dec_2020_vnd"
+                  }
+                ]
+              },
+              {
+                "text": "Year-over-year months are mixed: strongest gains in 2022 were September (+18.19%) and May (+14.8%), while April fell -20.46% and March -9.56%; no forecast or inflation adjustment is available.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/yoy_months/8/revenue_change_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/yoy_months/4/revenue_change_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/yoy_months/3/revenue_change_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/yoy_months/2/revenue_change_pct"
+                  }
+                ]
+              }
+            ],
+            "tables": [
+              {
+                "evidence_id": "ev_0004",
+                "path": "/data/monthly",
+                "caption": "Monthly revenue, invoices, active customers, AOV and MoM change (24 complete months)"
+              },
+              {
+                "evidence_id": "ev_0004",
+                "path": "/data/yoy_months",
+                "caption": "January-November year-over-year revenue and invoice comparison"
+              }
+            ],
+            "charts": [
+              {
+                "type": "line",
+                "title": "Monthly revenue with invoices (complete months)",
+                "evidence_id": "ev_0004",
+                "path": "/data/monthly",
+                "label_field": "month_start",
+                "value_fields": [
+                  "revenue_vnd",
+                  "invoice_count"
+                ]
+              }
+            ],
+            "limitations": [
+              "Values are nominal VND with no inflation adjustment and no forecast; 2022-12 is partial and excluded."
+            ]
+          },
+          "anomaly_detection": {
+            "status": "ok",
+            "summary": "Review candidates: 35 large-order invoices, 3445 SKUs with quantity outliers, 196,664 price-deviation lines and 109 frequency-burst customers; these are prompts, not fraud labels.",
+            "findings": [
+              {
+                "text": "Operational flags sit outside clean sales: 19,165 cancellation lines (-43,959,109,800 VND), 22,557 return lines (-43,970,316,900 VND), 6,024 zero-price lines and 5 negative-price lines (-4,760,284,200 VND).",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/operational_flags/cancellation/line_count"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/operational_flags/cancellation/amount_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/operational_flags/return/line_count"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/operational_flags/return/amount_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/operational_flags/zero_price/line_count"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/operational_flags/negative_price/amount_vnd"
+                  }
+                ]
+              },
+              {
+                "text": "Order-value rule flags 35 invoices above the log-total fence: the largest is invoice 581483 at 5,054,088,000 VND on a single line with 80,995 units, followed by 541431 at 2,315,508,000 VND (1 line, 74,215 units).",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/thresholds/order_log/outlier_count"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/order_value_outliers/candidates/0/amount_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/order_value_outliers/candidates/0/total_quantity"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/order_value_outliers/candidates/1/amount_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/order_value_outliers/candidates/1/total_quantity"
+                  }
+                ]
+              },
+              {
+                "text": "SKU-quantity rule flags 53,368 lines across 3,445 SKUs; extreme cases include stock code 23166 in invoice 541431 at 74,215 units against a fence of 42.0, and 37410 at 19,152 units against 45.0.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/sku_quantity_outliers/flagged_line_count"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/sku_quantity_outliers/flagged_sku_count"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/sku_quantity_outliers/candidates/0/quantity"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/sku_quantity_outliers/candidates/0/sku_iqr_upper_fence"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/sku_quantity_outliers/candidates/1/quantity"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/sku_quantity_outliers/candidates/1/sku_iqr_upper_fence"
+                  }
+                ]
+              },
+              {
+                "text": "Price-deviation candidates number 196,664 lines; the most extreme is stock code 84016 at 34,714,500 VND versus a 12,600 VND SKU median (deviation 275411.9%), which looks like a data-entry/unit issue rather than a real price.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/price_deviation_candidates/count"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/price_deviation_candidates/candidates/0/unit_price_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/price_deviation_candidates/candidates/0/median_price_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/price_deviation_candidates/candidates/0/deviation_pct"
+                  }
+                ]
+              },
+              {
+                "text": "Frequency bursts (>4 invoices in 7 days) flag 109 customers; customer 17850 reaches 40 invoices in 7 days on 155 total invoices and 12748 reaches 24 on 322 total - likely wholesale/bulk buying patterns to verify.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/frequency_bursts/customer_count"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/frequency_bursts/threshold_max_7d_invoices"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/frequency_bursts/candidates/0/max_invoices_in_7_days"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/frequency_bursts/candidates/0/total_invoices"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/frequency_bursts/candidates/1/max_invoices_in_7_days"
+                  }
+                ]
+              }
+            ],
+            "tables": [
+              {
+                "evidence_id": "ev_0005",
+                "path": "/data/order_value_outliers/candidates",
+                "caption": "Top order-value outlier candidates (review prompts, not fraud labels)"
+              },
+              {
+                "evidence_id": "ev_0005",
+                "path": "/data/frequency_bursts/candidates",
+                "caption": "Customers with the highest 7-day invoice bursts"
+              }
+            ],
+            "charts": [
+              {
+                "type": "bar",
+                "title": "Largest order-value outlier candidates (VND)",
+                "evidence_id": "ev_0005",
+                "path": "/data/order_value_outliers/candidates",
+                "label_field": "invoice_id",
+                "value_fields": [
+                  "amount_vnd"
+                ]
+              }
+            ],
+            "limitations": [
+              "All candidates are heuristic review prompts; legitimate wholesale orders and price changes can trigger the same thresholds."
+            ]
+          },
+          "market_basket": {
+            "status": "ok",
+            "summary": "2-item pairs across 39,517 baskets: 4293 pairs clear the 0.005 support floor; 85099B features in several top pairs and a tightly linked 22916-22921 family shows near-deterministic co-occurrence.",
+            "findings": [
+              {
+                "text": "The strongest broad pair is 22386 with 85099B: 1,428 invoices, 3.614% support, lift 6.264, and buying 22386 implies 85099B 63.61% of the time versus 35.58% the other way.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/0/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/0/support_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/0/lift_a_to_b"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/0/confidence_a_to_b_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/0/confidence_b_to_a_pct"
+                  }
+                ]
+              },
+              {
+                "text": "85099B recurs across the pair list (with 21931, 22411 and the 85099B/85099C variant pair at 2.817% support, lift 5.836), making it the recurring attach item in the benchmark.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/1/stock_code_b"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/1/support_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/10/support_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/10/lift_a_to_b"
+                  }
+                ]
+              },
+              {
+                "text": "Highest-lift directed rules are idiosyncratic family pairs: 22921 -> 22918 has 92.73% confidence, lift 147.161 and 0.516% support (204 invoices); 22916 -> 22917 has 93.17% confidence and lift 146.107.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_rules/0/confidence_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_rules/0/lift"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_rules/0/support_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_rules/0/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_rules/2/confidence_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_rules/2/lift"
+                  }
+                ]
+              },
+              {
+                "text": "Scale and caveats: 39,517 baskets over 4,725 items yield 4,293 pairs at 0.005 minimum support; the highest lift among broad pairs is 22697 with 22699 at 21.208 (76.42% / 72.61% confidence) - co-occurrence, not causation.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/baskets"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/items"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/pair_count_at_support"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/parameters/min_support"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/16/lift_a_to_b"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/16/confidence_a_to_b_pct"
+                  }
+                ]
+              }
+            ],
+            "tables": [
+              {
+                "evidence_id": "ev_0006",
+                "path": "/data/top_pairs",
+                "caption": "Top 20 co-purchased product pairs by invoice count, with support, confidence and lift"
+              },
+              {
+                "evidence_id": "ev_0006",
+                "path": "/data/top_rules",
+                "caption": "Top directed association rules (highest lift)"
+              }
+            ],
+            "charts": [
+              {
+                "type": "bar",
+                "title": "Top pairs: support percentage",
+                "evidence_id": "ev_0006",
+                "path": "/data/top_pairs",
+                "label_field": "stock_code_a",
+                "value_fields": [
+                  "support_pct"
+                ]
+              }
+            ],
+            "limitations": [
+              "Pair rules cover 2-item itemsets only and are descriptive co-occurrence; they do not establish causation or live-campaign lift."
+            ]
+          }
+        },
+        "methodology_notes": [
+          "All numbers come from clean-sales scope v_sales_lines (physical products, excludes cancellations, returns, non-products and zero/negative-price lines); nominal VND, no inflation adjustment.",
+          "24 complete months (2020-12 to 2022-11) are used for trend and seasonality; December 2022 is partial and excluded from ranked comparisons.",
+          "Trend baseline is Jan-Nov 2022 vs Jan-Nov 2021; last-3-vs-prior-3 is treated as a Q4 seasonal diagnostic, not a trend estimate.",
+          "Customer segmentation is a configurable RFM-style rule set (inactive >180 days, high-value at the 80th percentile among active = 129,554,400 VND, regular >=3 invoices); guest lines excluded.",
+          "Anomaly candidates come from robust IQR/log thresholds and are review prompts only, not fraud or error labels."
+        ],
+        "limitations": [
+          "This is a synthetic benchmark derived from the UK Online Retail II dataset, not real Vietnamese consumer data; seasonality, Tet/holiday windows and day-of-week patterns reflect the source, not Vietnam.",
+          "No cost, margin, profit, promotion, payment-method, demographic or future data exists, so profitability and forecasting questions cannot be answered.",
+          "226,882 guest clean lines (no customer_id) cannot be segmented, so segment shares describe identified customers only.",
+          "Saturday activity is near-zero (30 invoices) and hours 00-05 are empty, so weekday/hour profiles reflect recording practice rather than consumer intent.",
+          "All revenue figures are nominal VND and not comparable across time without inflation adjustment."
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "total_runs": 1,
+    "passed_runs": 1,
+    "total_cases": 1,
+    "cases_passed_all_reps": 1,
+    "case_pass_matrix": {
+      "E2E-01": {
+        "passed": 1,
+        "total": 1,
+        "failed_checks": [],
+        "statuses": [
+          "completed"
+        ]
+      }
+    },
+    "avg_wall_seconds": 74.633,
+    "p95_wall_seconds": 74.633,
+    "total_cost_usd": 0.015442,
+    "max_run_cost_usd": 0.01544242,
+    "trace_coverage": 1.0,
+    "trace_ids": [
+      "1c935e220f459c3efb689d1a7be8614e"
+    ]
+  }
+}

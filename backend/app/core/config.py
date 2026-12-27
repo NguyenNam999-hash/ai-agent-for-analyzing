@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     agent_model_max_retries: int = 2
     agent_max_steps: int = 24
     agent_max_tool_calls: int = 30
-    agent_max_repairs: int = 2
+    agent_max_repairs: int = 3
     agent_max_followups: int = 2
     agent_max_policy_violations: int = 3
     agent_run_timeout_seconds: int = 240
@@ -64,7 +64,7 @@ class Settings(BaseSettings):
     agent_graph_version: str = "graph-v2"
     agent_agents_version: str = "agents-v2"
     agent_guardrails_version: str = "guardrails-v2"
-    agent_prompt_version: str = "prompt-v2"
+    agent_prompt_version: str = "prompt-v2.1"
     agent_tools_version: str = "tools-v1"
     agent_checkpointer: Literal["memory", "postgres"] = "postgres"
     agent_checkpointer_schema: str = "agent_runtime"

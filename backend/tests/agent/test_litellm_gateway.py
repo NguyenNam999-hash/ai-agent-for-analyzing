@@ -175,6 +175,33 @@ def test_structured_output_validation_and_malformed_output():
         )
     assert exc.value.code == "MODEL_OUTPUT_SCHEMA_INVALID"
 
+    deferred_bad_json = LiteLLMGateway(
+        completion=lambda **kwargs: _raw_response(content="{bad")
+    ).complete(
+        ModelRequest(
+            agent="quality_checker",
+            messages=[],
+            response_schema=schema,
+            defer_schema_validation=True,
+        ),
+        _config(agent="quality_checker"),
+    )
+    assert deferred_bad_json.content == "{bad"
+    assert deferred_bad_json.parsed_output is None
+
+    deferred_invalid_schema = LiteLLMGateway(
+        completion=lambda **kwargs: _raw_response(content=json.dumps({"verdict": "pass"}))
+    ).complete(
+        ModelRequest(
+            agent="quality_checker",
+            messages=[],
+            response_schema=schema,
+            defer_schema_validation=True,
+        ),
+        _config(agent="quality_checker"),
+    )
+    assert deferred_invalid_schema.parsed_output == {"verdict": "pass"}
+
     dict_args = _raw_response(
         tool_calls=[_tool_call(arguments={"limit": 5}, name="product_preferences")]
     )

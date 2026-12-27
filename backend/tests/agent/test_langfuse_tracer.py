@@ -217,7 +217,7 @@ def test_enabled_tracer_records_trace_spans_generation_tool_guardrail_score():
     assert client.scores[0]["name"] == "quality_checker.verdict"
     assert client.scores[0]["value"] == "pass"
     assert client.scores[0]["trace_id"] == "trace-abc"
-    assert client.scores[0]["session_id"] == "run-1"
+    assert "session_id" not in client.scores[0]
     assert client.scores[0]["metadata"] == {"score": 92}
     assert client.flush_calls == 1
     assert ctx.enabled is False

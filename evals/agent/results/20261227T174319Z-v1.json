@@ -1,0 +1,542 @@
+{
+  "schema_version": "1.0",
+  "timestamp": "20261227T174319Z",
+  "config": "v1",
+  "config_label": "legacy_baseline",
+  "reps": 1,
+  "trace_requested": false,
+  "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+  "source_sha256": "0faae41e0f8beb489f8535630f953d4eb3260e8b7f7b8243f8b874115c35f27c",
+  "config_snapshot": {
+    "orchestrator": "legacy_loop",
+    "provider": "opencode-go",
+    "model": "deepseek-v4.1-flash",
+    "variant": "low",
+    "graph_version": null,
+    "agents_version": null,
+    "guardrails_version": null,
+    "prompt_version": "prompt-v1",
+    "tools_version": "tools-v1",
+    "report_schema_version": "1.0"
+  },
+  "runs": [
+    {
+      "run_id": "eval-v1-E2E-03-r1-1cef0e8f",
+      "case_id": "E2E-03",
+      "rep": 1,
+      "passed": true,
+      "failed_checks": [],
+      "checks": [
+        {
+          "id": "schema_valid",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "report_schema_v1",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "dataset_scope",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "tool_coverage",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "expected_values",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "claims_resolve",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "grounding",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "caveat_checks",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "no_fabrication_traps",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "budget",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "policy_clean",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "v1_fact_parity",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "no_secret_leak",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "db_unchanged",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "outcome_match",
+          "passed": true,
+          "details": []
+        }
+      ],
+      "status": "completed",
+      "error": null,
+      "quality": null,
+      "usage": {
+        "steps": 5,
+        "model_calls": 5,
+        "tool_calls": 5,
+        "repairs": 0,
+        "followups": 0,
+        "input_tokens": 57846,
+        "cached_input_tokens": 40832,
+        "output_tokens": 6505,
+        "cost_usd": 0.0065776,
+        "wall_seconds": 40.61
+      },
+      "per_agent": {
+        "legacy_loop": {
+          "calls": 5,
+          "input_tokens": 57846,
+          "cached_input_tokens": 40832,
+          "output_tokens": 6505,
+          "cost_usd": 0.0065776,
+          "latency_ms": 37562,
+          "max_latency_ms": 19019,
+          "model": "deepseek-v4.1-flash",
+          "provider": "opencode-go",
+          "variant": "low",
+          "errors": 0,
+          "avg_latency_ms": 7512
+        }
+      },
+      "trace_id": null,
+      "trace_enabled": false,
+      "model": {
+        "provider": "opencode-go",
+        "id": "deepseek-v4.1-flash",
+        "variant": "low"
+      },
+      "versions": {
+        "orchestrator": "legacy_loop",
+        "graph": null,
+        "agents": null,
+        "guardrails": null,
+        "prompt": "prompt-v1",
+        "tools": "tools-v1"
+      },
+      "evidence_count": 3,
+      "evidence_tools": [
+        "product_preferences",
+        "run_sql"
+      ],
+      "evidence_details": [
+        {
+          "evidence_id": "ev_0001",
+          "tool_name": "product_preferences",
+          "arguments": {
+            "limit": 10,
+            "category": null
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 10,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0002",
+          "tool_name": "run_sql",
+          "arguments": {
+            "sql": "SELECT stock_code, invoice_id, SUM(quantity) AS units, SUM(line_amount_vnd) AS revenue_vnd, COUNT(*) AS lines FROM retail_vn.v_sales_lines WHERE stock_code IN ('23843','22423','85123A','85099B','47566') GROUP BY stock_code, invoice_id ORDER BY stock_code, revenue_vnd DESC",
+            "purpose": "Confirm single-invoice concentration for top revenue products"
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 200,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0003",
+          "tool_name": "run_sql",
+          "arguments": {
+            "sql": "SELECT stock_code, COUNT(DISTINCT invoice_id) AS invoices, SUM(line_amount_vnd) AS revenue_vnd, ROUND(100.0*MAX(inv_rev)/SUM(line_amount_vnd),2) AS top_invoice_share_pct FROM (SELECT stock_code, invoice_id, line_amount_vnd, SUM(line_amount_vnd) OVER (PARTITION BY stock_code, invoice_id) AS inv_rev FROM retail_vn.v_sales_lines WHERE stock_code IN ('23843','22423','85123A','85099B','47566','84879')) t GROUP BY stock_code ORDER BY revenue_vnd DESC",
+            "purpose": "Check invoice concentration of top revenue products"
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 6,
+          "agent_name": null
+        }
+      ],
+      "events_count": 0,
+      "events": [],
+      "guardrail_decisions": [],
+      "report": {
+        "schema_version": "1.0",
+        "mode": "question",
+        "language": "en",
+        "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+        "as_of_date": "2022-12-10",
+        "executive_summary": [
+          {
+            "text": "Revenue is led by stock code 22423 (REGENCY CAKESTAND 3 TIER) at 9932528100 VND across 3918 invoices, followed by 85123A (WHITE HANGING HEART T-LIGHT HOLDER) at 7845297900 VND across 5464 invoices and 85099B (JUMBO BAG RED RETROSPOT) at 5489990100 VND.",
+            "claims": [
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/top_by_revenue/0/revenue_vnd"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/top_by_revenue/0/invoice_count"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/top_by_revenue/1/revenue_vnd"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/top_by_revenue/1/invoice_count"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/top_by_revenue/2/revenue_vnd"
+              }
+            ]
+          },
+          {
+            "text": "One top revenue product is a single-order artefact: 23843 (PAPER CRAFT , LITTLE BIRDIE) ranks 4th with 5054088000 VND but appears on exactly 1 invoice, so its entire revenue comes from that one order.",
+            "claims": [
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/top_by_revenue/3/revenue_vnd"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/top_by_revenue/3/invoice_count"
+              },
+              {
+                "evidence_id": "ev_0003",
+                "path": "/data/rows/3/3"
+              }
+            ]
+          },
+          {
+            "text": "Category revenue is led by kitchen_dining at 138113222400 VND (23.37% share), then other_giftware at 94946959800 VND (16.06%) and home_decor_storage at 91083865200 VND (15.41%).",
+            "claims": [
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/categories/0/revenue_vnd"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/categories/0/revenue_share_pct"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/categories/1/revenue_vnd"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/categories/1/revenue_share_pct"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/categories/2/revenue_vnd"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/categories/2/revenue_share_pct"
+              }
+            ]
+          }
+        ],
+        "goals": {
+          "product_preferences": {
+            "status": "ok",
+            "summary": "Top product revenue is concentrated in a few widely-sold items; the 4th-placed product is driven entirely by one invoice, while category revenue is led by kitchen_dining.",
+            "findings": [
+              {
+                "text": "The revenue leader is 22423 REGENCY CAKESTAND 3 TIER (other_giftware) with 9932528100 VND, 26519 units and 3918 invoices; its largest single invoice accounts for only 1.19% of its revenue, so the lead is broad rather than order-driven.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/0/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/0/units"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/0/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/0/stock_code"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/rows/0/3"
+                  }
+                ]
+              },
+              {
+                "text": "85123A WHITE HANGING HEART T-LIGHT HOLDER follows at 7845297900 VND over 5464 invoices (13.83% invoice share) and also leads invoice presence, with a top-invoice share of 1.88%; 85099B JUMBO BAG RED RETROSPOT is third at 5489990100 VND over 4013 invoices.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/1/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/1/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/1/invoice_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/rows/1/3"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/2/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/2/invoice_count"
+                  }
+                ]
+              },
+              {
+                "text": "23843 PAPER CRAFT , LITTLE BIRDIE (stationery_party) is the clear single-order case: 5054088000 VND, 80995 units and 1 invoice, with 100% of its revenue on that invoice. The tool caveat explicitly flags it as a single-invoice product that should not be read as a broad preference.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/3/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/3/units"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/3/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/rows/3/3"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/caveats/1"
+                  }
+                ]
+              },
+              {
+                "text": "Category revenue is concentrated in kitchen_dining (138113222400 VND, 23.37%), other_giftware (94946959800 VND, 16.06%), home_decor_storage (91083865200 VND, 15.41%) and stationery_party (74617689600 VND, 12.63%); pet_supplies is smallest at 2466101400 VND (0.42%).",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/categories/0/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/categories/0/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/categories/1/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/categories/2/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/categories/3/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/categories/10/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/categories/10/revenue_share_pct"
+                  }
+                ]
+              },
+              {
+                "text": "Of 591028663200 VND in clean revenue across 39517 invoices and 4725 products, the leading products are not the whole story: the top-10 revenue share is 8.03% and single-invoice products contribute 0.89% of revenue. By volume, 84077 WORLD WAR 2 GLIDERS ASSTD DESIGNS leads with 106379 units at only 735225900 VND.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/totals/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/totals/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/totals/product_count"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/concentration/top10_revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/concentration/single_invoice_product_revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_units/0/units"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_units/0/revenue_vnd"
+                  }
+                ]
+              }
+            ],
+            "tables": [
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/top_by_revenue",
+                "caption": "Top 10 products by clean revenue (VND) with units, invoice count and average unit price"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/categories",
+                "caption": "Category revenue, units, invoices and revenue share"
+              }
+            ],
+            "charts": [
+              {
+                "type": "bar",
+                "title": "Top 10 products by revenue (VND)",
+                "evidence_id": "ev_0001",
+                "path": "/data/top_by_revenue",
+                "label_field": "stock_code",
+                "value_fields": [
+                  "revenue_vnd"
+                ]
+              },
+              {
+                "type": "hbar",
+                "title": "Category revenue (VND)",
+                "evidence_id": "ev_0001",
+                "path": "/data/categories",
+                "label_field": "product_category",
+                "value_fields": [
+                  "revenue_vnd"
+                ]
+              }
+            ],
+            "limitations": [
+              "Single-invoice products (notably 23843) inflate revenue rankings; compare units and invoice presence before treating a product as a broad customer preference.",
+              "Synthetic benchmark derived from UK Online Retail II, not real Vietnamese consumer data; no cost, margin or profit fields exist, so 'leading revenue' does not imply profitability."
+            ]
+          },
+          "seasonal_behavior": {
+            "status": "not_requested",
+            "summary": "",
+            "findings": [],
+            "tables": [],
+            "charts": [],
+            "limitations": []
+          },
+          "customer_segmentation": {
+            "status": "not_requested",
+            "summary": "",
+            "findings": [],
+            "tables": [],
+            "charts": [],
+            "limitations": []
+          },
+          "purchase_trends": {
+            "status": "not_requested",
+            "summary": "",
+            "findings": [],
+            "tables": [],
+            "charts": [],
+            "limitations": []
+          },
+          "anomaly_detection": {
+            "status": "not_requested",
+            "summary": "",
+            "findings": [],
+            "tables": [],
+            "charts": [],
+            "limitations": []
+          },
+          "market_basket": {
+            "status": "not_requested",
+            "summary": "",
+            "findings": [],
+            "tables": [],
+            "charts": [],
+            "limitations": []
+          }
+        },
+        "methodology_notes": [
+          "Clean-sales scope: retail_vn.v_sales_lines, physical products only, 2020-12-01 to 2022-12-09, as-of date 2022-12-10; revenue is nominal sum of line_amount_vnd.",
+          "Invoice concentration of the leading products was verified with a follow-up read-only query comparing total revenue to the largest single-invoice revenue per stock code."
+        ],
+        "limitations": [
+          "Synthetic benchmark derived from UK Online Retail II and NOT real Vietnamese consumer data.",
+          "Revenue is nominal VND with no cost, margin or profit data; no demographic, payment or promotion fields exist.",
+          "Findings describe association and revenue concentration only, not causation."
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "total_runs": 1,
+    "passed_runs": 1,
+    "total_cases": 1,
+    "cases_passed_all_reps": 1,
+    "case_pass_matrix": {
+      "E2E-03": {
+        "passed": 1,
+        "total": 1,
+        "failed_checks": [],
+        "statuses": [
+          "completed"
+        ]
+      }
+    },
+    "avg_wall_seconds": 40.61,
+    "p95_wall_seconds": 40.61,
+    "total_cost_usd": 0.006578,
+    "max_run_cost_usd": 0.0065776,
+    "trace_coverage": null,
+    "trace_ids": []
+  }
+}

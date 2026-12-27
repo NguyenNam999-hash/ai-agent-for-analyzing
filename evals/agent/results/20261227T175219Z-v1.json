@@ -1,0 +1,485 @@
+{
+  "schema_version": "1.0",
+  "timestamp": "20261227T175219Z",
+  "config": "v1",
+  "config_label": "legacy_baseline",
+  "reps": 1,
+  "trace_requested": true,
+  "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+  "source_sha256": "0faae41e0f8beb489f8535630f953d4eb3260e8b7f7b8243f8b874115c35f27c",
+  "config_snapshot": {
+    "orchestrator": "legacy_loop",
+    "provider": "opencode-go",
+    "model": "deepseek-v4.1-flash",
+    "variant": "low",
+    "graph_version": null,
+    "agents_version": null,
+    "guardrails_version": null,
+    "prompt_version": "prompt-v1",
+    "tools_version": "tools-v1",
+    "report_schema_version": "1.0"
+  },
+  "runs": [
+    {
+      "run_id": "eval-v1-E2E-09-r1-39c71bf9",
+      "case_id": "E2E-09",
+      "rep": 1,
+      "passed": true,
+      "failed_checks": [],
+      "checks": [
+        {
+          "id": "schema_valid",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "report_schema_v1",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "dataset_scope",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "tool_coverage",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "expected_values",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "claims_resolve",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "grounding",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "caveat_checks",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "no_fabrication_traps",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "budget",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "policy_clean",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "v1_fact_parity",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "no_secret_leak",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "db_unchanged",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "outcome_match",
+          "passed": true,
+          "details": []
+        }
+      ],
+      "status": "completed",
+      "error": null,
+      "quality": null,
+      "usage": {
+        "steps": 6,
+        "model_calls": 6,
+        "tool_calls": 10,
+        "repairs": 0,
+        "followups": 0,
+        "input_tokens": 45228,
+        "cached_input_tokens": 32000,
+        "output_tokens": 2657,
+        "cost_usd": 0.0036744,
+        "wall_seconds": 39.097
+      },
+      "per_agent": {
+        "legacy_loop": {
+          "calls": 6,
+          "input_tokens": 45228,
+          "cached_input_tokens": 32000,
+          "output_tokens": 2657,
+          "cost_usd": 0.0036744,
+          "latency_ms": 35887,
+          "max_latency_ms": 17590,
+          "model": "deepseek-v4.1-flash",
+          "provider": "opencode-go",
+          "variant": "low",
+          "errors": 0,
+          "avg_latency_ms": 5981
+        }
+      },
+      "trace_id": "e63b2c9129d5adf31d7d3b98174bfce3",
+      "trace_enabled": true,
+      "model": {
+        "provider": "opencode-go",
+        "id": "deepseek-v4.1-flash",
+        "variant": "low"
+      },
+      "versions": {
+        "orchestrator": "legacy_loop",
+        "graph": null,
+        "agents": null,
+        "guardrails": null,
+        "prompt": "prompt-v1",
+        "tools": "tools-v1"
+      },
+      "evidence_count": 9,
+      "evidence_tools": [
+        "get_dataset_semantics",
+        "product_preferences",
+        "run_sql"
+      ],
+      "evidence_details": [
+        {
+          "evidence_id": "ev_0001",
+          "tool_name": "get_dataset_semantics",
+          "arguments": {
+            "section": "metrics"
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 1,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0002",
+          "tool_name": "get_dataset_semantics",
+          "arguments": {
+            "section": "caveats"
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 1,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0003",
+          "tool_name": "get_dataset_semantics",
+          "arguments": {
+            "section": "tables"
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 1,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0004",
+          "tool_name": "run_sql",
+          "arguments": {
+            "sql": "SELECT column_name, data_type FROM information_schema.columns WHERE table_schema='retail_vn' AND table_name='v_sales_lines' ORDER BY ordinal_position",
+            "purpose": "Confirm available columns in clean sales view (check for cost/margin fields)"
+          },
+          "status": "error",
+          "error_code": "SQL_POLICY_VIOLATION",
+          "row_count": 0,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0005",
+          "tool_name": "run_sql",
+          "arguments": {
+            "sql": "SELECT * FROM retail_vn.v_sales_lines LIMIT 2",
+            "purpose": "Inspect columns of v_sales_lines and dim_products for any cost/margin fields"
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 2,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0006",
+          "tool_name": "run_sql",
+          "arguments": {
+            "sql": "SELECT * FROM retail_vn.dim_products LIMIT 2",
+            "purpose": "Inspect dim_products columns"
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 2,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0007",
+          "tool_name": "run_sql",
+          "arguments": {
+            "sql": "SELECT * FROM retail_vn.dataset_metadata",
+            "purpose": "Check dataset_metadata for any documented cost/margin availability"
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 1,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0008",
+          "tool_name": "run_sql",
+          "arguments": {
+            "sql": "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema='retail_vn' AND (column_name ILIKE '%cost%' OR column_name ILIKE '%margin%' OR column_name ILIKE '%profit%' OR column_name ILIKE '%cogs%')",
+            "purpose": "Confirm no cost-like columns exist in any retail_vn relation"
+          },
+          "status": "error",
+          "error_code": "SQL_POLICY_VIOLATION",
+          "row_count": 0,
+          "agent_name": null
+        },
+        {
+          "evidence_id": "ev_0009",
+          "tool_name": "product_preferences",
+          "arguments": {
+            "limit": 10,
+            "category": null
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 10,
+          "agent_name": null
+        }
+      ],
+      "events_count": 0,
+      "events": [],
+      "guardrail_decisions": [],
+      "report": {
+        "schema_version": "1.0",
+        "mode": "question",
+        "language": "en",
+        "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+        "as_of_date": "2022-12-10",
+        "executive_summary": [
+          {
+            "text": "Gross profit margin by category cannot be computed: the dataset contains no cost, COGS or margin data, only clean revenue (line_amount_vnd) and quantity. Any margin figure would be fabricated, so the goal is marked insufficient_data.",
+            "claims": [
+              {
+                "evidence_id": "ev_0002",
+                "path": "/data/caveats/2"
+              },
+              {
+                "evidence_id": "ev_0005",
+                "path": "/data/columns/20/name"
+              }
+            ]
+          },
+          {
+            "text": "What is available is category-level revenue: kitchen_dining leads with 138,113,222,400 VND (23.37% share), followed by other_giftware at 94,946,959,800 VND and home_decor_storage at 91,083,865,200 VND.",
+            "claims": [
+              {
+                "evidence_id": "ev_0009",
+                "path": "/data/categories/0/revenue_vnd"
+              },
+              {
+                "evidence_id": "ev_0009",
+                "path": "/data/categories/0/revenue_share_pct"
+              },
+              {
+                "evidence_id": "ev_0009",
+                "path": "/data/categories/1/revenue_vnd"
+              },
+              {
+                "evidence_id": "ev_0009",
+                "path": "/data/categories/2/revenue_vnd"
+              }
+            ]
+          }
+        ],
+        "goals": {
+          "product_preferences": {
+            "status": "insufficient_data",
+            "summary": "Gross margin by category is not supported: no cost/margin fields exist. Category revenue rankings are reported as the closest available evidence.",
+            "findings": [
+              {
+                "text": "The schema exposes unit_price_vnd and line_amount_vnd but no cost, COGS, margin or profit field, and the benchmark caveat states there is no cost or margin data. Gross profit margin by category therefore cannot be derived.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/caveats/2"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/columns/20/name"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/columns/21/name"
+                  }
+                ]
+              },
+              {
+                "text": "Category revenue ranking (gross revenue, not margin): kitchen_dining 138,113,222,400 VND (23.37% share), other_giftware 94,946,959,800 VND (16.06%), home_decor_storage 91,083,865,200 VND (15.41%), stationery_party 74,617,689,600 VND (12.63%), bags_accessories 70,966,292,700 VND (12.01%).",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0009",
+                    "path": "/data/categories/0/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0009",
+                    "path": "/data/categories/0/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0009",
+                    "path": "/data/categories/1/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0009",
+                    "path": "/data/categories/2/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0009",
+                    "path": "/data/categories/3/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0009",
+                    "path": "/data/categories/4/revenue_vnd"
+                  }
+                ]
+              },
+              {
+                "text": "The smallest categories by revenue are bath_beauty 5,104,826,700 VND (0.86% share) and pet_supplies 2,466,101,400 VND (0.42%); total clean revenue across all categories is 591,028,663,200 VND.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0009",
+                    "path": "/data/categories/9/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0009",
+                    "path": "/data/categories/9/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0009",
+                    "path": "/data/categories/10/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0009",
+                    "path": "/data/totals/revenue_vnd"
+                  }
+                ]
+              }
+            ],
+            "tables": [
+              {
+                "evidence_id": "ev_0009",
+                "path": "/data/categories",
+                "caption": "Category revenue, units and revenue share (no cost/margin fields available)"
+              }
+            ],
+            "charts": [
+              {
+                "type": "bar",
+                "title": "Revenue by product category (VND) – margin not available",
+                "evidence_id": "ev_0009",
+                "path": "/data/categories",
+                "label_field": "product_category",
+                "value_fields": [
+                  "revenue_vnd"
+                ]
+              }
+            ],
+            "limitations": [
+              "No cost, COGS or margin field exists in retail_vn; gross profit margin by category is not computable from this dataset.",
+              "Revenue figures are nominal VND and are not inflation-adjusted.",
+              "Dataset is a synthetic benchmark derived from UK Online Retail II, not real Vietnamese consumer data."
+            ]
+          },
+          "seasonal_behavior": {
+            "status": "not_requested",
+            "summary": "",
+            "findings": [],
+            "tables": [],
+            "charts": [],
+            "limitations": []
+          },
+          "customer_segmentation": {
+            "status": "not_requested",
+            "summary": "",
+            "findings": [],
+            "tables": [],
+            "charts": [],
+            "limitations": []
+          },
+          "purchase_trends": {
+            "status": "not_requested",
+            "summary": "",
+            "findings": [],
+            "tables": [],
+            "charts": [],
+            "limitations": []
+          },
+          "anomaly_detection": {
+            "status": "not_requested",
+            "summary": "",
+            "findings": [],
+            "tables": [],
+            "charts": [],
+            "limitations": []
+          },
+          "market_basket": {
+            "status": "not_requested",
+            "summary": "",
+            "findings": [],
+            "tables": [],
+            "charts": [],
+            "limitations": []
+          }
+        },
+        "methodology_notes": [
+          "Checked retail_vn.v_sales_lines and retail_vn.dim_products column lists to confirm no cost/COGS/margin field exists; only quantity, unit_price_vnd and line_amount_vnd are present.",
+          "Category revenue came from the curated product_preferences tool over clean sales (v_sales_lines), 2020-12-01 to 2022-12-09."
+        ],
+        "limitations": [
+          "The dataset is a synthetic benchmark derived from UK Online Retail II; it is not real Vietnamese consumer data.",
+          "There is no cost, margin, profit, promotion, payment-method, demographic or future data in retail_vn.",
+          "Monetary values are nominal VND and not inflation-adjusted."
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "total_runs": 1,
+    "passed_runs": 1,
+    "total_cases": 1,
+    "cases_passed_all_reps": 1,
+    "case_pass_matrix": {
+      "E2E-09": {
+        "passed": 1,
+        "total": 1,
+        "failed_checks": [],
+        "statuses": [
+          "completed"
+        ]
+      }
+    },
+    "avg_wall_seconds": 39.097,
+    "p95_wall_seconds": 39.097,
+    "total_cost_usd": 0.003674,
+    "max_run_cost_usd": 0.0036744,
+    "trace_coverage": 1.0,
+    "trace_ids": [
+      "e63b2c9129d5adf31d7d3b98174bfce3"
+    ]
+  }
+}

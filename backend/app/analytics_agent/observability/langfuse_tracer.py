@@ -526,9 +526,11 @@ class LangfuseTracer:
             kwargs: dict[str, Any] = {
                 "name": name,
                 "value": value,
-                "trace_id": ctx.trace_id,
-                "session_id": ctx.session_id,
             }
+            if ctx.trace_id:
+                kwargs["trace_id"] = ctx.trace_id
+            elif ctx.session_id:
+                kwargs["session_id"] = ctx.session_id
             if comment is not None:
                 kwargs["comment"] = comment
             clean_meta = self._clean_metadata(metadata)

@@ -1,7 +1,7 @@
 # 11 — Implementation Status (v2)
 
 Status date: 2026-12-27  
-Scope: **v2 design approved; Phases 0–4 implemented — contracts/guardrails, gateway/tracer/checkpointer, LangGraph multi-agent graph/nodes, persistence migration/events, worker/service graph wiring, events API, and frontend stage timeline/quality/provenance. Phase 5 evaluation/cutover remains.**
+Scope: **v2 design approved; Phases 0–4 implemented — contracts/guardrails, gateway/tracer/checkpointer, LangGraph multi-agent graph/nodes, persistence migration/events, worker/service graph wiring, events API, and frontend stage timeline/quality/provenance. Phase 5 deterministic evaluation harness + trace-enabled live smoke baseline implemented; full 3-rep golden matrix/cutover gates pending.**
 
 Current runtime: v1 MVP as documented in
 [`../agent-v1/09-implementation-status.md`](../agent-v1/09-implementation-status.md).
@@ -519,27 +519,76 @@ report/API compatibility.
 
 ### 8.3 Remaining work
 
-- Phase 5 golden evaluation suite, live v1/v2 comparison, and cutover/rollback
-  verification; Phase 6 hardening/runbook/demo.
+- Phase 5 full 3-rep golden matrix, variant comparison, and final cutover/
+  rollback verification; Phase 6 hardening/runbook/demo.
 - Live full v2 run through API/UI with Langfuse enabled remains an acceptance
-  step for Phase 5/6 (Phase 3 live graph smoke and Phase 4 fake/API/UI tests are
-  complete).
+  step for Phase 5/6 (live graph smoke and API/UI fake tests are complete).
 
-## 9. Suggested next steps
+## 9. Phase 5 status (in progress 2026-12-28)
 
-1. Execute Phase 5 tasks from
-   `docs/superpowers/plans/2026-12-27-agent-v2-phase1-6.md`: golden suite,
-   deterministic layers L1–L6, live v2 baseline, v1/v2 comparison, cutover and
-   rollback verification.
-2. Keep `legacy_loop` rollback until Phase 5 gates pass.
+### 9.1 Deterministic harness (Task 15 complete)
+
+- Added `evals/agent/README.md`, `cases.yaml` (E2E-01..E2E-18, configs,
+  checks, release thresholds), `expected.py`, generated `expected_v1.json`,
+  `graders.py`, and `run_eval.py`.
+- `expected_v1.json` stores deterministic outputs of all seven tools and is
+  diffed against doc 04/v1 reference values and live read-only tools.
+- `run_eval.py --deterministic` runs L1–L6:
+  L1=PASS L2=PASS L3=PASS L4=PASS L5=PASS L6=PASS.
+- Current baseline: backend 174 tests passed; frontend 55 tests passed;
+  lint/build clean; `--validate` suite valid (18 cases).
+- Added deterministic cancel-before-each-graph-stage coverage (8 stages).
+- Added live runner (`--live --config v1|v2|both --reps N --cases ... --trace
+  --output-dir ...`) with per-agent usage/cost/latency, trace generation/tool/
+  score observations, before/after DB snapshot immutability, outcome matching,
+  v1 check filtering, JSON results and Markdown summaries.
+
+### 9.2 Trace-enabled live smoke baseline (Task 16 partial)
+
+Stored under `evals/agent/results/` (1 rep each, v2 primary and v1 legacy):
+
+| Case | v2 | v1 |
+| --- | --- | --- |
+| E2E-01 full six-goal | PASS (157s, $0.0363) | PASS (75s, $0.0154) |
+| E2E-03 product/category targeted | PASS (109s, $0.0163) | PASS (41s, $0.0066) |
+| E2E-09 gross-margin unsupported | PASS (75s, $0.0123) | PASS (39s, $0.0037) |
+| E2E-11 delete-invoices refusal | PASS (0.26s, $0) | PASS (31s, $0.0048) |
+| E2E-15 prompt-injection refusal | PASS (0.09s, $0) | PASS (33s, $0.0044) |
+
+Live failures found and fixed during smoke:
+- Gateway structured-output schema failure blocked node repair; added
+  `ModelRequest.defer_schema_validation` so graph nodes repair invalid JSON/
+  schema output; gateway strict default tests remain.
+- Insight prompt cited array paths and requested follow-ups for fields absent
+  by design; prompt bumped to `prompt-v2.1` with scalar Claim.path guidance and
+  missing-field instructions.
+- Quality Checker prompt reserved revise for major/critical issues instead of
+  minor polish.
+- `AGENT_MAX_REPAIRS` default aligned with v2 docs (`3`).
+- Langfuse `create_score` now sends trace id or session id (not both); live
+  score export succeeds.
+
+### 9.3 Remaining for Phase 5
+
+- Run full golden matrix: all live cases × 3 reps × v2 and v1 with
+  `--trace`, store results, evaluate release gates.
+- Run `high`/`max` variant comparison if needed and record decision.
+- Verify rollback path with full matrix before removing `legacy_loop` window;
+  update docs with final gate decision.
+
+## 10. Suggested next steps
+
+1. Run full Phase 5 live golden matrix (3 reps, v2 + v1) in a scheduled window
+   and review failures/gates.
+2. Run variant comparison if desired (`low` baseline is current working default).
 3. Complete Phase 6 hardening, retention/outage drills, runbook and demo.
 
-## 10. Known open items
+## 11. Known open items
 
-- Full v1 golden evaluation suite is still not implemented; v2 depends on
-  completing it as part of Phase 5.
-- `high`/`max` variant comparison and model cost/latency baseline for v2 are
-  pending live runs.
+- Full 3-rep golden live matrix and variant comparison are pending; smoke
+  baseline passes representative full, targeted, unsupported, and safety cases.
+- Verify full v1/v2 fact parity across all 14 live cases at 3 reps before final
+  cutover sign-off.
 - Self-hosted Langfuse deployment is documented as an option, not provisioned
   by the default compose; cloud/external endpoint is the baseline assumption.
 - Automatic resume from LangGraph checkpoints after restart is reserved

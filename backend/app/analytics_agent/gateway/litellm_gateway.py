@@ -299,29 +299,41 @@ class LiteLLMGateway:
         parsed_output: Any = None
         if request.response_schema is not None:
             if not content or not content.strip():
-                raise GatewayError(
-                    "MODEL_OUTPUT_SCHEMA_INVALID",
-                    "Model returned empty structured output.",
-                    usage=usage,
-                )
-            try:
-                parsed_output = json.loads(content)
-            except ValueError as exc:
-                raise GatewayError(
-                    "MODEL_OUTPUT_SCHEMA_INVALID",
-                    "Model structured output is not valid JSON.",
-                    usage=usage,
-                ) from exc
-            schema_obj = request.response_schema
-            if isinstance(schema_obj, type) and issubclass(schema_obj, BaseModel):
-                try:
-                    parsed_output = schema_obj.model_validate(parsed_output)
-                except ValidationError as exc:
+                if request.defer_schema_validation:
+                    parsed_output = None
+                else:
                     raise GatewayError(
                         "MODEL_OUTPUT_SCHEMA_INVALID",
-                        "Model structured output failed schema validation.",
+                        "Model returned empty structured output.",
                         usage=usage,
-                    ) from exc
+                    )
+            else:
+                try:
+                    parsed_output = json.loads(content)
+                except ValueError as exc:
+                    if request.defer_schema_validation:
+                        parsed_output = None
+                    else:
+                        raise GatewayError(
+                            "MODEL_OUTPUT_SCHEMA_INVALID",
+                            "Model structured output is not valid JSON.",
+                            usage=usage,
+                        ) from exc
+                if parsed_output is not None:
+                    schema_obj = request.response_schema
+                    if isinstance(schema_obj, type) and issubclass(schema_obj, BaseModel):
+                        try:
+                            parsed_output = schema_obj.model_validate(parsed_output)
+                        except ValidationError as exc:
+                            if request.defer_schema_validation:
+                                # Preserve the raw parsed JSON for the node repair loop/guardrails.
+                                pass
+                            else:
+                                raise GatewayError(
+                                    "MODEL_OUTPUT_SCHEMA_INVALID",
+                                    "Model structured output failed schema validation.",
+                                    usage=usage,
+                                ) from exc
 
         raw_usage = _usage_to_dict(_get(raw, "usage", None))
         raw_usage = {

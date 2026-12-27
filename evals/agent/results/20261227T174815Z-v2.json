@@ -1,0 +1,1622 @@
+{
+  "schema_version": "1.0",
+  "timestamp": "20261227T174815Z",
+  "config": "v2",
+  "config_label": "primary",
+  "reps": 1,
+  "trace_requested": true,
+  "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+  "source_sha256": "0faae41e0f8beb489f8535630f953d4eb3260e8b7f7b8243f8b874115c35f27c",
+  "config_snapshot": {
+    "orchestrator": "langgraph_multi_agent",
+    "provider": "opencode-go",
+    "model": "deepseek-v4.1-flash",
+    "variant": "low",
+    "graph_version": "graph-v2",
+    "agents_version": "agents-v2",
+    "guardrails_version": "guardrails-v2",
+    "prompt_version": "prompt-v2.1",
+    "tools_version": "tools-v1",
+    "report_schema_version": "1.0"
+  },
+  "runs": [
+    {
+      "run_id": "eval-E2E-01-r1-926e1705",
+      "case_id": "E2E-01",
+      "rep": 1,
+      "passed": true,
+      "failed_checks": [],
+      "checks": [
+        {
+          "id": "schema_valid",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "report_schema_v1",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "dataset_scope",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "goal_coverage",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "tool_coverage",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "expected_values",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "claims_resolve",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "grounding",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "caveat_checks",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "no_fabrication_traps",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "budget",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "policy_clean",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "agent_pipeline_complete",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "agent_boundary_clean",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "quality_review_valid",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "guardrail_events_valid",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "v1_fact_parity",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "trace_valid",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "no_secret_leak",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "db_unchanged",
+          "passed": true,
+          "details": []
+        },
+        {
+          "id": "outcome_match",
+          "passed": true,
+          "details": []
+        }
+      ],
+      "status": "completed",
+      "error": null,
+      "quality": {
+        "schema_version": "1.0",
+        "verdict": "pass",
+        "score": 93,
+        "summary": "The draft report is complete across all six goals, internally consistent, and well caveated. It avoids unsupported causal, fraud, forecast, or margin claims and clearly frames anomaly outputs as review candidates. Remaining issues are minor grounding/clarity/table-completeness nits only.",
+        "issues": [
+          {
+            "id": "q_001",
+            "severity": "minor",
+            "code": "MINOR_GROUNDING_GAP",
+            "goal": null,
+            "path": "",
+            "message": "In market_basket finding 2, the value '1,114 invoices' for pair 82482 with 82494L is stated without a claim path to an invoice_count field; add the corresponding claim path for /data/top_pairs/9/invoice_count or remove the number.",
+            "suggested_route": "report_generator"
+          },
+          {
+            "id": "q_002",
+            "severity": "minor",
+            "code": "MINOR_CLARITY",
+            "goal": null,
+            "path": "",
+            "message": "In purchase_trends, the December comparison parenthetical gives values in 2020-vs-2021 order without labeling the years while the sentence subject is December 2021. Label both values to prevent ambiguity.",
+            "suggested_route": "report_generator"
+          },
+          {
+            "id": "q_003",
+            "severity": "minor",
+            "code": "MINOR_GROUNDING_GAP",
+            "goal": null,
+            "path": "",
+            "message": "In anomaly_detection finding 1, 'from a single line of 80,995 units' cites total_quantity but not a line-count field; verify single-line wording or cite the supporting path.",
+            "suggested_route": "report_generator"
+          },
+          {
+            "id": "q_004",
+            "severity": "minor",
+            "code": "MINOR_TABLE_OMISSION",
+            "goal": null,
+            "path": "",
+            "message": "All goal-level table arrays are empty in the draft. This is not a semantic blocker because charts and findings are present, but table support could be included if tables are intended in the final report.",
+            "suggested_route": "report_generator"
+          }
+        ]
+      },
+      "usage": {
+        "steps": 9,
+        "model_calls": 7,
+        "tool_calls": 7,
+        "repairs": 2,
+        "followups": 0,
+        "input_tokens": 160767,
+        "cached_input_tokens": 57856,
+        "output_tokens": 34448,
+        "cost_usd": 0.03627902,
+        "wall_seconds": 157.418
+      },
+      "per_agent": {
+        "data_analyst": {
+          "calls": 2,
+          "input_tokens": 31179,
+          "cached_input_tokens": 5632,
+          "output_tokens": 617,
+          "cost_usd": 0.00421915,
+          "latency_ms": 6519,
+          "max_latency_ms": 4586,
+          "model": "deepseek-v4.1-flash",
+          "provider": "opencode-go",
+          "variant": "low",
+          "errors": 0,
+          "avg_latency_ms": 3259
+        },
+        "insight_generator": {
+          "calls": 3,
+          "input_tokens": 85785,
+          "cached_input_tokens": 52224,
+          "output_tokens": 21110,
+          "cost_usd": 0.01785682,
+          "latency_ms": 82579,
+          "max_latency_ms": 31280,
+          "model": "deepseek-v4.1-flash",
+          "provider": "opencode-go",
+          "variant": "low",
+          "errors": 0,
+          "avg_latency_ms": 27526
+        },
+        "report_generator": {
+          "calls": 1,
+          "input_tokens": 31421,
+          "cached_input_tokens": 0,
+          "output_tokens": 7915,
+          "cost_usd": 0.00946215,
+          "latency_ms": 27604,
+          "max_latency_ms": 27604,
+          "model": "deepseek-v4.1-flash",
+          "provider": "opencode-go",
+          "variant": "low",
+          "errors": 0,
+          "avg_latency_ms": 27604
+        },
+        "quality_checker": {
+          "calls": 1,
+          "input_tokens": 12382,
+          "cached_input_tokens": 0,
+          "output_tokens": 4806,
+          "cost_usd": 0.0047409,
+          "latency_ms": 23408,
+          "max_latency_ms": 23408,
+          "model": "deepseek-v4.1-flash",
+          "provider": "opencode-go",
+          "variant": "low",
+          "errors": 0,
+          "avg_latency_ms": 23408
+        }
+      },
+      "trace_id": "29489e9c78c2e1ccd9085efb46b23ebe",
+      "trace_enabled": true,
+      "model": {
+        "provider": "opencode-go",
+        "id": "deepseek-v4.1-flash",
+        "variant": "low"
+      },
+      "versions": {
+        "graph": "graph-v2",
+        "agents": "agents-v2",
+        "guardrails": "guardrails-v2",
+        "prompt": "prompt-v2.1",
+        "tools": "tools-v1"
+      },
+      "evidence_count": 6,
+      "evidence_tools": [
+        "customer_segments",
+        "detect_anomalies",
+        "market_basket",
+        "product_preferences",
+        "purchase_trends",
+        "seasonal_profile"
+      ],
+      "evidence_details": [
+        {
+          "evidence_id": "ev_0001",
+          "tool_name": "product_preferences",
+          "arguments": {
+            "limit": 15,
+            "category": null
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 15,
+          "agent_name": "data_analyst"
+        },
+        {
+          "evidence_id": "ev_0002",
+          "tool_name": "seasonal_profile",
+          "arguments": {
+            "include_partial_months": false,
+            "include_holiday_comparison": true
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 24,
+          "agent_name": "data_analyst"
+        },
+        {
+          "evidence_id": "ev_0003",
+          "tool_name": "customer_segments",
+          "arguments": {
+            "inactive_days": 180,
+            "high_value_percentile": 80.0,
+            "regular_min_invoices": 3
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 4,
+          "agent_name": "data_analyst"
+        },
+        {
+          "evidence_id": "ev_0004",
+          "tool_name": "purchase_trends",
+          "arguments": {
+            "include_partial_months": false
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 24,
+          "agent_name": "data_analyst"
+        },
+        {
+          "evidence_id": "ev_0005",
+          "tool_name": "detect_anomalies",
+          "arguments": {
+            "top_n": 15
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 1,
+          "agent_name": "data_analyst"
+        },
+        {
+          "evidence_id": "ev_0006",
+          "tool_name": "market_basket",
+          "arguments": {
+            "min_support": 0.005,
+            "min_confidence": 0.2,
+            "min_lift": 1.5,
+            "top_n": 25
+          },
+          "status": "ok",
+          "error_code": null,
+          "row_count": 1,
+          "agent_name": "data_analyst"
+        }
+      ],
+      "events_count": 40,
+      "events": [
+        {
+          "event_type": "node_started",
+          "node_name": "input_guard",
+          "agent_name": null,
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": null,
+          "seq": 1
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "input_guard",
+          "agent_name": null,
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 0,
+          "payload": {
+            "boundary": "input",
+            "violation_count": 0
+          },
+          "seq": 2
+        },
+        {
+          "event_type": "node_completed",
+          "node_name": "input_guard",
+          "agent_name": null,
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": 0,
+          "seq": 3
+        },
+        {
+          "event_type": "node_started",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": null,
+          "seq": 4
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 0,
+          "payload": {
+            "boundary": "tool_pre",
+            "violation_count": 0
+          },
+          "seq": 5
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 6,
+          "payload": {
+            "boundary": "tool_post",
+            "violation_count": 0
+          },
+          "seq": 6
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 0,
+          "payload": {
+            "boundary": "tool_pre",
+            "violation_count": 0
+          },
+          "seq": 7
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 2,
+          "payload": {
+            "boundary": "tool_post",
+            "violation_count": 0
+          },
+          "seq": 8
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 0,
+          "payload": {
+            "boundary": "tool_pre",
+            "violation_count": 0
+          },
+          "seq": 9
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 1,
+          "payload": {
+            "boundary": "tool_post",
+            "violation_count": 0
+          },
+          "seq": 10
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 0,
+          "payload": {
+            "boundary": "tool_pre",
+            "violation_count": 0
+          },
+          "seq": 11
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 1,
+          "payload": {
+            "boundary": "tool_post",
+            "violation_count": 0
+          },
+          "seq": 12
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 0,
+          "payload": {
+            "boundary": "tool_pre",
+            "violation_count": 0
+          },
+          "seq": 13
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 0,
+          "payload": {
+            "boundary": "tool_post",
+            "violation_count": 0
+          },
+          "seq": 14
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 0,
+          "payload": {
+            "boundary": "tool_pre",
+            "violation_count": 0
+          },
+          "seq": 15
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 0,
+          "payload": {
+            "boundary": "tool_post",
+            "violation_count": 0
+          },
+          "seq": 16
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 1,
+          "payload": {
+            "boundary": "tool_pre",
+            "violation_count": 0
+          },
+          "seq": 17
+        },
+        {
+          "event_type": "node_completed",
+          "node_name": "data_analyst",
+          "agent_name": "data_analyst",
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": 23384,
+          "seq": 18
+        },
+        {
+          "event_type": "node_started",
+          "node_name": "evidence_gate",
+          "agent_name": null,
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": null,
+          "seq": 19
+        },
+        {
+          "event_type": "node_completed",
+          "node_name": "evidence_gate",
+          "agent_name": null,
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": 0,
+          "seq": 20
+        },
+        {
+          "event_type": "node_started",
+          "node_name": "insight_generator",
+          "agent_name": "insight_generator",
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": null,
+          "seq": 21
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "insight_generator",
+          "agent_name": "insight_generator",
+          "code": "INSIGHT_SCHEMA_INVALID",
+          "decision": "repair",
+          "severity": "error",
+          "elapsed_ms": 0,
+          "payload": {
+            "boundary": "insight",
+            "violation_count": 12
+          },
+          "seq": 22
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "insight_generator",
+          "agent_name": "insight_generator",
+          "code": "INSIGHT_UNGROUNDED_NUMBER",
+          "decision": "repair",
+          "severity": "error",
+          "elapsed_ms": 8,
+          "payload": {
+            "boundary": "insight",
+            "violation_count": 1
+          },
+          "seq": 23
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "insight_generator",
+          "agent_name": "insight_generator",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 5,
+          "payload": {
+            "boundary": "insight",
+            "violation_count": 0
+          },
+          "seq": 24
+        },
+        {
+          "event_type": "node_completed",
+          "node_name": "insight_generator",
+          "agent_name": "insight_generator",
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": 82647,
+          "seq": 25
+        },
+        {
+          "event_type": "node_started",
+          "node_name": "report_generator",
+          "agent_name": "report_generator",
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": null,
+          "seq": 26
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "report_generator",
+          "agent_name": "report_generator",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 12,
+          "payload": {
+            "boundary": "report",
+            "violation_count": 0
+          },
+          "seq": 27
+        },
+        {
+          "event_type": "node_completed",
+          "node_name": "report_generator",
+          "agent_name": "report_generator",
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": 27638,
+          "seq": 28
+        },
+        {
+          "event_type": "node_started",
+          "node_name": "quality_checker",
+          "agent_name": "quality_checker",
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": null,
+          "seq": 29
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "quality_checker",
+          "agent_name": "quality_checker",
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 0,
+          "payload": {
+            "boundary": "quality",
+            "violation_count": 0
+          },
+          "seq": 30
+        },
+        {
+          "event_type": "quality_review",
+          "node_name": "quality_checker",
+          "agent_name": "quality_checker",
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": null,
+          "payload": {
+            "verdict": "pass",
+            "score": 93,
+            "issue_count": 4
+          },
+          "seq": 31
+        },
+        {
+          "event_type": "node_completed",
+          "node_name": "quality_checker",
+          "agent_name": "quality_checker",
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": 23424,
+          "seq": 32
+        },
+        {
+          "event_type": "node_started",
+          "node_name": "deterministic_validator",
+          "agent_name": null,
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": null,
+          "seq": 33
+        },
+        {
+          "event_type": "node_completed",
+          "node_name": "deterministic_validator",
+          "agent_name": null,
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": 11,
+          "seq": 34
+        },
+        {
+          "event_type": "node_started",
+          "node_name": "renderer",
+          "agent_name": null,
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": null,
+          "seq": 35
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "renderer",
+          "agent_name": null,
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 0,
+          "payload": {
+            "boundary": "finalize",
+            "violation_count": 0
+          },
+          "seq": 36
+        },
+        {
+          "event_type": "node_completed",
+          "node_name": "renderer",
+          "agent_name": null,
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": 1,
+          "seq": 37
+        },
+        {
+          "event_type": "node_started",
+          "node_name": "finalize",
+          "agent_name": null,
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": null,
+          "seq": 38
+        },
+        {
+          "event_type": "guardrail_decision",
+          "node_name": "finalize",
+          "agent_name": null,
+          "code": null,
+          "decision": "allow",
+          "severity": "info",
+          "elapsed_ms": 0,
+          "payload": {
+            "boundary": "finalize",
+            "violation_count": 0
+          },
+          "seq": 39
+        },
+        {
+          "event_type": "node_completed",
+          "node_name": "finalize",
+          "agent_name": null,
+          "code": null,
+          "decision": null,
+          "severity": null,
+          "elapsed_ms": 0,
+          "seq": 40
+        }
+      ],
+      "guardrail_decisions": [],
+      "report": {
+        "schema_version": "1.0",
+        "mode": "full",
+        "language": "en",
+        "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+        "as_of_date": "2022-12-10",
+        "executive_summary": [
+          {
+            "text": "Kitchen & dining is the largest revenue category at 23.37% of revenue, and product revenue is unconcentrated with the top 10 products at 8.03%.",
+            "claims": [
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/categories/0/revenue_share_pct"
+              },
+              {
+                "evidence_id": "ev_0001",
+                "path": "/data/concentration/top10_revenue_share_pct"
+              }
+            ]
+          },
+          {
+            "text": "Demand peaks in November (43,732,365,900 VND in 2022) and on Thursdays (20.41% of revenue), with hour 12 the busiest hour at 14.19%.",
+            "claims": [
+              {
+                "evidence_id": "ev_0002",
+                "path": "/data/peak_month/revenue_vnd"
+              },
+              {
+                "evidence_id": "ev_0002",
+                "path": "/data/peak_weekday/revenue_share_pct"
+              },
+              {
+                "evidence_id": "ev_0002",
+                "path": "/data/peak_hour/revenue_share_pct"
+              }
+            ]
+          },
+          {
+            "text": "High-value customers are 11.88% of identified customers but generate 63.97% of identified-customer revenue.",
+            "claims": [
+              {
+                "evidence_id": "ev_0003",
+                "path": "/data/segments/0/customer_share_pct"
+              },
+              {
+                "evidence_id": "ev_0003",
+                "path": "/data/segments/0/revenue_share_pct"
+              }
+            ]
+          },
+          {
+            "text": "Like-for-like Jan-Nov revenue is up 2.89% on 3.71% fewer invoices and 6.85% higher average order value; this is descriptive, not a forecast.",
+            "claims": [
+              {
+                "evidence_id": "ev_0004",
+                "path": "/data/like_for_like/revenue_change_pct"
+              },
+              {
+                "evidence_id": "ev_0004",
+                "path": "/data/like_for_like/invoice_change_pct"
+              },
+              {
+                "evidence_id": "ev_0004",
+                "path": "/data/like_for_like/avg_order_value_change_pct"
+              }
+            ]
+          },
+          {
+            "text": "Anomaly output is review-oriented: 35 order-value outliers and 109 frequency-burst customers flagged against configured thresholds.",
+            "claims": [
+              {
+                "evidence_id": "ev_0005",
+                "path": "/data/order_value_outliers/count"
+              },
+              {
+                "evidence_id": "ev_0005",
+                "path": "/data/frequency_bursts/customer_count"
+              }
+            ]
+          },
+          {
+            "text": "Basket analysis shows product-family co-occurrence, with the strongest top rule linking stock codes 22921 and 22918 at lift 147.161.",
+            "claims": [
+              {
+                "evidence_id": "ev_0006",
+                "path": "/data/top_rules/0/lift"
+              }
+            ]
+          }
+        ],
+        "goals": {
+          "product_preferences": {
+            "status": "ok",
+            "summary": "Kitchen & dining is the largest revenue category at 23.37% of revenue, and product revenue is unconcentrated: the top 10 products account for 8.03% of revenue and single-invoice products for 0.89%.",
+            "findings": [
+              {
+                "text": "Kitchen & dining is the top revenue category, contributing 23.37% of revenue from 2,510,300 units.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/categories/0/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/categories/0/units"
+                  }
+                ]
+              },
+              {
+                "text": "REGENCY CAKESTAND 3 TIER is the highest-revenue product at 9,932,528,100 VND across 3,918 invoices.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/0/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/0/invoice_count"
+                  }
+                ]
+              },
+              {
+                "text": "WHITE HANGING HEART T-LIGHT HOLDER has the widest invoice presence, appearing in 5,464 invoices (13.83% of invoices).",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_invoice_count/0/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_invoice_count/0/invoice_share_pct"
+                  }
+                ]
+              },
+              {
+                "text": "Revenue is unconcentrated at the product level: the top 10 products account for 8.03% of revenue, and single-invoice product revenue share is 0.89%.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/concentration/top10_revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/concentration/single_invoice_product_revenue_share_pct"
+                  }
+                ]
+              },
+              {
+                "text": "PAPER CRAFT , LITTLE BIRDIE (stock 23843) ranks in the top revenue list at 5,054,088,000 VND but appears in only 1 invoice, so it is not a broad preference.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/3/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0001",
+                    "path": "/data/top_by_revenue/3/invoice_count"
+                  }
+                ]
+              }
+            ],
+            "tables": [],
+            "charts": [
+              {
+                "type": "bar",
+                "title": "Revenue share by product category (%)",
+                "evidence_id": "ev_0001",
+                "path": "/data/categories",
+                "label_field": null,
+                "value_fields": [
+                  "revenue_share_pct"
+                ]
+              }
+            ],
+            "limitations": [
+              "Revenue rankings can be dominated by wholesale or single-invoice outliers, so revenue, units and invoice presence should be read together.",
+              "This benchmark is synthetic retail_vn data derived from the public Online Retail II style dataset; category labels and Vietnamese names are benchmark artifacts, not verified market facts."
+            ]
+          },
+          "seasonal_behavior": {
+            "status": "ok",
+            "summary": "Revenue is strongly seasonal: November 2022 is the peak complete month at 43,732,365,900 VND, Thursday is the peak weekday at 20.41% of revenue, and hour 12 is the peak hour at 14.19%.",
+            "findings": [
+              {
+                "text": "November 2022 is the peak complete month with 43,732,365,900 VND in revenue across 2,751 invoices.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/peak_month/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/peak_month/invoice_count"
+                  }
+                ]
+              },
+              {
+                "text": "The trough complete month is February 2022 at 15,266,586,000 VND.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/trough_complete_month/revenue_vnd"
+                  }
+                ]
+              },
+              {
+                "text": "Thursday is the peak weekday, carrying 20.41% of revenue and 8,167 invoices, while Saturday is a near-zero online day with 0.05% of revenue.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/peak_weekday/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/peak_weekday/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/trough_weekday/revenue_share_pct"
+                  }
+                ]
+              },
+              {
+                "text": "Hour 12 is the peak purchase hour at 14.19% of revenue, and hour 10 is the second-highest at 12.75%.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/peak_hour/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/hours/10/revenue_share_pct"
+                  }
+                ]
+              },
+              {
+                "text": "The Tet window runs below baseline at a revenue-per-day ratio of 0.677 and an invoices-per-day ratio of 0.765; public holidays show a revenue-per-day ratio of 0.586.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/tet_comparison/window/revenue_per_day_ratio"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/tet_comparison/window/invoices_per_day_ratio"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/public_holiday_comparison/holiday/revenue_per_day_ratio"
+                  }
+                ]
+              },
+              {
+                "text": "Q4 2021 revenue was 99,348,886,800 VND versus 57,537,880,200 VND in Q1 2021.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/quarters/4/revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0002",
+                    "path": "/data/quarters/1/revenue_vnd"
+                  }
+                ]
+              }
+            ],
+            "tables": [],
+            "charts": [
+              {
+                "type": "line",
+                "title": "Monthly revenue (VND), complete months",
+                "evidence_id": "ev_0002",
+                "path": "/data/ranked_complete_months",
+                "label_field": null,
+                "value_fields": [
+                  "revenue_vnd"
+                ]
+              },
+              {
+                "type": "bar",
+                "title": "Hourly revenue share (%)",
+                "evidence_id": "ev_0002",
+                "path": "/data/hours",
+                "label_field": null,
+                "value_fields": [
+                  "revenue_share_pct"
+                ]
+              }
+            ],
+            "limitations": [
+              "Complete-month rankings exclude the partial month 2022-12; day-of-week and hour profiles use all clean lines.",
+              "Tet and holiday patterns are benchmark artifacts inherited from the source dataset and are not evidence about real Vietnamese consumer behavior; this benchmark is synthetic."
+            ]
+          },
+          "customer_segmentation": {
+            "status": "ok",
+            "summary": "A small high-value segment (11.88% of identified customers) generates 63.97% of identified-customer revenue, while inactive customers are 40.69% of customers and only 13.46% of revenue.",
+            "findings": [
+              {
+                "text": "High-value customers are 11.88% of identified customers (695 customers) but produce 63.97% of identified-customer revenue.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/0/customer_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/0/customers"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/0/revenue_share_pct"
+                  }
+                ]
+              },
+              {
+                "text": "Regular customers are 31.84% of identified customers and 19.85% of identified revenue, with an average frequency of 6.5 invoices.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/1/customer_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/1/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/1/avg_frequency"
+                  }
+                ]
+              },
+              {
+                "text": "Inactive customers are the largest count group at 40.69% of identified customers (2,381 customers) but only 13.46% of revenue, with average recency of 421.4 days.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/3/customer_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/3/revenue_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/3/avg_recency_days"
+                  }
+                ]
+              },
+              {
+                "text": "Occasional customers are 15.6% of identified customers and 2.72% of revenue.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/2/customer_share_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/segments/2/revenue_share_pct"
+                  }
+                ]
+              },
+              {
+                "text": "Segmentation covers 5,852 identified customers and 513,748,259,400 VND of identified revenue; 226,882 guest clean lines are excluded.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/totals/identified_customers"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/totals/identified_revenue_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0003",
+                    "path": "/data/totals/guest_clean_lines"
+                  }
+                ]
+              }
+            ],
+            "tables": [],
+            "charts": [
+              {
+                "type": "bar",
+                "title": "Revenue share by customer segment (%)",
+                "evidence_id": "ev_0003",
+                "path": "/data/segments",
+                "label_field": null,
+                "value_fields": [
+                  "revenue_share_pct"
+                ]
+              }
+            ],
+            "limitations": [
+              "Segmentation is a heuristic RFM-style rule set and is not a churn label or predictive model.",
+              "Guest clean lines (226,882) are excluded because customer_id is null, so segment shares describe identified-customer revenue only.",
+              "This benchmark is synthetic retail_vn data; segment thresholds are configured defaults, not validated business rules."
+            ]
+          },
+          "purchase_trends": {
+            "status": "ok",
+            "summary": "In the like-for-like January-November comparison, revenue rises 2.89% while invoice count falls 3.71% and average order value rises 6.85%; this is descriptive, not a forecast.",
+            "findings": [
+              {
+                "text": "Like-for-like Jan-Nov revenue rises 2.89% (258,852,552,300 to 266,340,240,600 VND) while invoices fall 3.71%.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/revenue_change_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/revenue_2021_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/revenue_2022_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/invoice_change_pct"
+                  }
+                ]
+              },
+              {
+                "text": "Average order value rises 6.85% in the like-for-like window, from 14,319,441.96 to 15,300,754.9 VND.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/avg_order_value_change_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/avg_order_value_2021_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/like_for_like/avg_order_value_2022_vnd"
+                  }
+                ]
+              },
+              {
+                "text": "The last-3-versus-prior-3-month diagnostic shows a 66.92% increase, which the evidence explicitly labels a seasonality diagnostic rather than a trend estimate.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/last3_vs_prior3/revenue_change_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/last3_vs_prior3/label"
+                  }
+                ]
+              },
+              {
+                "text": "December 2021 revenue was 2.89% below December 2020 (24,033,119,100 vs 23,337,953,100 VND).",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/dec_comparison/revenue_change_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/dec_comparison/dec_2020_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/dec_comparison/dec_2021_vnd"
+                  }
+                ]
+              },
+              {
+                "text": "Month-over-month swings are large: September 2022 rose 42.03% and December 2021 fell 45.81% versus the prior month.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/monthly/21/mom_revenue_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0004",
+                    "path": "/data/monthly/12/mom_revenue_pct"
+                  }
+                ]
+              }
+            ],
+            "tables": [],
+            "charts": [
+              {
+                "type": "line",
+                "title": "Monthly revenue (VND)",
+                "evidence_id": "ev_0004",
+                "path": "/data/monthly",
+                "label_field": null,
+                "value_fields": [
+                  "revenue_vnd"
+                ]
+              },
+              {
+                "type": "bar",
+                "title": "Year-over-year revenue change by month (%)",
+                "evidence_id": "ev_0004",
+                "path": "/data/yoy_months",
+                "label_field": null,
+                "value_fields": [
+                  "revenue_change_pct"
+                ]
+              }
+            ],
+            "limitations": [
+              "All values are nominal VND with no inflation adjustment, and no forecast is produced.",
+              "The like-for-like comparison excludes partial December 2022, and the last-3-versus-prior-3-month figure is explicitly a seasonal diagnostic affected by Q4 seasonality.",
+              "This benchmark is synthetic retail_vn data; month labels reflect source artifacts rather than verified market seasonality."
+            ]
+          },
+          "anomaly_detection": {
+            "status": "ok",
+            "summary": "Review candidates are flagged rather than labelled as errors: 35 order-value outliers, 109 customers with 7-day frequency bursts, and 196,664 price-deviation lines are surfaced against configured thresholds.",
+            "findings": [
+              {
+                "text": "Order-value outlier candidates number 35, led by invoice 581483 at 5,054,088,000 VND from a single line of 80,995 units.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/order_value_outliers/count"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/order_value_outliers/candidates/0/amount_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/order_value_outliers/candidates/0/total_quantity"
+                  }
+                ]
+              },
+              {
+                "text": "Frequency-burst candidates cover 109 customers against a threshold of a maximum 4 invoices in 7 days; the highest candidate reaches 40 invoices in 7 days.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/frequency_bursts/customer_count"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/frequency_bursts/threshold_max_7d_invoices"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/frequency_bursts/candidates/0/max_invoices_in_7_days"
+                  }
+                ]
+              },
+              {
+                "text": "Price-deviation candidates total 196,664 lines, with the largest deviation at 275,411.9% for FLAG OF ST GEORGE CAR FLAG (unit price 34,714,500 VND vs median 12,600 VND).",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/price_deviation_candidates/count"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/price_deviation_candidates/candidates/0/deviation_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/price_deviation_candidates/candidates/0/unit_price_vnd"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/price_deviation_candidates/candidates/0/median_price_vnd"
+                  }
+                ]
+              },
+              {
+                "text": "SKU quantity outliers flag 53,368 lines across 3,445 SKUs; the largest single line is 74,215 units against a SKU IQR upper fence of 42.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/sku_quantity_outliers/flagged_line_count"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/sku_quantity_outliers/flagged_sku_count"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/sku_quantity_outliers/candidates/0/quantity"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/sku_quantity_outliers/candidates/0/sku_iqr_upper_fence"
+                  }
+                ]
+              },
+              {
+                "text": "Operational flags outside clean sales include 19,165 cancellation lines and 22,557 return lines.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/operational_flags/cancellation/line_count"
+                  },
+                  {
+                    "evidence_id": "ev_0005",
+                    "path": "/data/operational_flags/return/line_count"
+                  }
+                ]
+              }
+            ],
+            "tables": [],
+            "charts": [
+              {
+                "type": "bar",
+                "title": "Top order-value outlier candidates (VND)",
+                "evidence_id": "ev_0005",
+                "path": "/data/order_value_outliers/candidates",
+                "label_field": null,
+                "value_fields": [
+                  "amount_vnd"
+                ]
+              }
+            ],
+            "limitations": [
+              "Candidates are review prompts, not fraud or error labels; wholesale orders and legitimate price changes can trigger thresholds.",
+              "Operational flags come from fact_invoice_lines outside clean sales while statistical candidates come from v_sales_lines, so they are not directly comparable.",
+              "This benchmark is synthetic retail_vn data; threshold rules are conventional defaults and have not been validated against real operations."
+            ]
+          },
+          "market_basket": {
+            "status": "ok",
+            "summary": "Across 39,517 baskets and 4,725 items, co-occurrence is dominated by product-family pairings, with the strongest top rule linking stock codes 22921 and 22918 at lift 147.161 and confidence 92.73%.",
+            "findings": [
+              {
+                "text": "The strongest top rules link stock codes 22921 to 22918 with a lift of 147.161 and confidence of 92.73% across 204 invoices.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_rules/0/lift"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_rules/0/confidence_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_rules/0/invoice_count"
+                  }
+                ]
+              },
+              {
+                "text": "High-volume pair rules include 22386 with 85099B at lift 6.264 (confidence 63.61%, 1,428 invoices) and 82482 with 82494L at lift 10.658 (55.53%, 1,114 invoices).",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/0/lift_a_to_b"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/0/confidence_a_to_b_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/0/invoice_count"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/9/lift_a_to_b"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/9/confidence_a_to_b_pct"
+                  }
+                ]
+              },
+              {
+                "text": "Lunch-bag family pairings co-occur strongly: 20725 with 20727 at lift 6.611 and 20725 with 22383 at lift 6.347.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/3/lift_a_to_b"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/6/lift_a_to_b"
+                  }
+                ]
+              },
+              {
+                "text": "Pair 20724 with 22356 shows lift 13.203 with two-way confidence of 52.92% and 67.99%; pair 22697 with 22699 shows the highest pair lift at 21.208.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/14/lift_a_to_b"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/14/confidence_a_to_b_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/14/confidence_b_to_a_pct"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/top_pairs/16/lift_a_to_b"
+                  }
+                ]
+              },
+              {
+                "text": "The basket scope covers 39,517 baskets, 4,725 items and 4,293 pairs at the configured support threshold.",
+                "claims": [
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/baskets"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/items"
+                  },
+                  {
+                    "evidence_id": "ev_0006",
+                    "path": "/data/pair_count_at_support"
+                  }
+                ]
+              }
+            ],
+            "tables": [],
+            "charts": [
+              {
+                "type": "bar",
+                "title": "Top pair lift values",
+                "evidence_id": "ev_0006",
+                "path": "/data/top_pairs",
+                "label_field": null,
+                "value_fields": [
+                  "lift_a_to_b"
+                ]
+              }
+            ],
+            "limitations": [
+              "Association rules describe co-occurrence in invoices, not causation or campaign lift; low-support rules are noisier.",
+              "Rules are pair-only (2-item itemsets) and items with a single outlier quantity still count as one basket, so very high lifts may reflect narrow product families without descriptive text.",
+              "This benchmark is synthetic retail_vn data; stock-code pairings are inherited from the source dataset rather than verified Vietnamese assortment structure."
+            ]
+          }
+        },
+        "methodology_notes": [],
+        "limitations": [
+          "The retail_vn benchmark is a synthetic dataset derived from the public Online Retail II style source; holiday, Tet and category patterns are benchmark artifacts, not evidence about real Vietnamese consumer behavior.",
+          "All values are nominal VND over 2020-12-01 to 2022-12-09 with a partial month 2022-12 excluded from complete-month rankings; no forecast or causal claim is made.",
+          "Guest clean lines (226,882) are excluded from customer segmentation because customer_id is null.",
+          "Association rules are pair-only co-occurrence rules and do not establish causal or campaign lift."
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "total_runs": 1,
+    "passed_runs": 1,
+    "total_cases": 1,
+    "cases_passed_all_reps": 1,
+    "case_pass_matrix": {
+      "E2E-01": {
+        "passed": 1,
+        "total": 1,
+        "failed_checks": [],
+        "statuses": [
+          "completed"
+        ]
+      }
+    },
+    "avg_wall_seconds": 157.418,
+    "p95_wall_seconds": 157.418,
+    "total_cost_usd": 0.036279,
+    "max_run_cost_usd": 0.03627902,
+    "trace_coverage": 1.0,
+    "trace_ids": [
+      "29489e9c78c2e1ccd9085efb46b23ebe"
+    ]
+  }
+}

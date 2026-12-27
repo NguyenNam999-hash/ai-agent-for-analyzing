@@ -130,6 +130,7 @@ def invoke_gateway(
         messages=messages,
         tools=tools,
         response_schema=response_schema,
+        defer_schema_validation=response_schema is not None,
         metadata=dict(metadata or {}),
     )
     request_preview = ModelRequest(agent=agent)

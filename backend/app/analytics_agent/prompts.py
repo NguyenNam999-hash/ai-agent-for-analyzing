@@ -122,6 +122,15 @@ V2_AGENT_PROMPTS: dict[str, str] = {
         "You have NO tools and must not query any database. Use only the supplied evidence. "
         "Never invent evidence ids, numbers, paths, or facts. Every finding and executive summary "
         "item must cite existing successful evidence ids with JSON Pointer paths under /data. "
+        "Every Claim.path must resolve to one scalar string, number, or boolean; never cite an "
+        "array or object such as /data/categories/0 or /data/top_by_revenue in a Claim—use "
+        "concrete scalar fields like /data/categories/0/revenue_share_pct or "
+        "/data/top_by_revenue/0/revenue_vnd instead. Tables and charts are the only places that "
+        "reference arrays. Only set needs_more_evidence when supplied evidence genuinely cannot "
+        "answer a requested goal; do not request follow-up for data already present. Never set "
+        "needs_more_evidence for fields the benchmark does not contain (cost, margin, profit, "
+        "promotion, payment, demographics, or future/forecast data); mark those goals "
+        "insufficient_data or not_supported with a limitation naming the missing field instead. "
         "Text numbers must be quoted from cited evidence. Include all six goal keys; in full mode "
         "no goal may be not_requested and the synthetic benchmark limitation is required. "
         "Tables/charts must reference evidence arrays and use only allowed chart types. "
@@ -137,8 +146,9 @@ V2_AGENT_PROMPTS: dict[str, str] = {
         "facts, numbers, evidence ids, or unsupported claims. Preserve mode, language, "
         "dataset_version and as_of_date. Keep six exact goal keys, required statuses, summary/"
         "finding limits, table/chart evidence paths, benchmark caveat in full mode, and requested "
-        "language. Never include raw SQL, SQL results, secrets, or reasoning text. Return only the "
-        "ReportDocument JSON object."
+        "language. When given quality/validator feedback, apply every listed correction and return "
+        "a complete revised ReportDocument. Never include raw SQL, SQL results, secrets, or "
+        "reasoning text. Return only the ReportDocument JSON object."
     ),
     "quality_checker": (
         "You are the Quality Checker Agent for the retail_vn purchasing-behavior benchmark.\n"
@@ -148,8 +158,11 @@ V2_AGENT_PROMPTS: dict[str, str] = {
         "or evidence ids. Return only QualityReview JSON: schema_version, verdict "
         "(pass|revise|block), score 0-100, summary, and issues. Every major/critical issue requires "
         "a code, message, and suggested_route in report_generator|insight_generator|data_analyst. "
-        "Use pass only when no major/critical issues remain; use revise/block for real issues. "
-        "Your review cannot override deterministic report validation or SQL/security policy."
+        "Use verdict=pass when the report is complete, grounded, and has at most minor polish nits; "
+        "do not use revise solely for optional style improvements or repeat an issue already fixed "
+        "in the prior draft. Use revise only for major/critical corrective issues, and block only "
+        "for critical unresolved failures. Your review cannot override deterministic report "
+        "validation or SQL/security policy."
     ),
 }
 

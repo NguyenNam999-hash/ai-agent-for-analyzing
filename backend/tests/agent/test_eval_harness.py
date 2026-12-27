@@ -195,6 +195,7 @@ def _case():
         "id": "TEST-01",
         "mode": "full",
         "language": "en",
+        "question": "Analyze all six goals.",
         "runner": "deterministic",
         "required_tools": ["product_preferences"],
         "required_agents": ["data_analyst", "insight_generator", "report_generator", "quality_checker"],
@@ -297,3 +298,57 @@ def test_run_eval_validates_suite_and_lists_deterministic_layers():
     assert set(run_eval.DETERMINISTIC_LAYERS) == {"L1", "L2", "L3", "L4", "L5", "L6"}
     assert run_eval.DETERMINISTIC_LAYERS["L1"][0][:2] == ["backend", "pytest"]
     assert any("frontend" in command for command in run_eval.DETERMINISTIC_LAYERS["L6"])
+
+
+def test_run_live_v2_case_with_fake_dependencies():
+    from app.analytics_agent.observability import NoopTracer, TraceContext
+    from app.core.config import get_settings
+    from tests.agent.fakes.fake_gateway import FakeGateway
+    from tests.agent.test_graph_v2 import FakeTools, _full_responses
+
+    class FakeEvalTracer(NoopTracer):
+        def __init__(self):
+            self.finished = []
+            self.flushes = 0
+            self.generations = []
+
+        def start_run(self, *, run_id, user_id=None, metadata=None, tags=None):
+            return TraceContext(run_id=run_id, trace_id="trace-eval", enabled=True)
+
+        def record_generation(self, ctx, name, **kwargs):
+            self.generations.append({"name": name, "kwargs": kwargs})
+
+        def finish_run(self, ctx, *, status=None, error_code=None, metadata=None):
+            self.finished.append({"status": status, "error_code": error_code})
+
+        def flush(self):
+            self.flushes += 1
+
+    settings = get_settings().model_copy(update={"langfuse_enabled": False})
+    tracer = FakeEvalTracer()
+    artifacts = run_eval.run_live_v2_case(
+        _case(),
+        settings=settings,
+        rep=1,
+        gateway=FakeGateway(_full_responses()),
+        tools=FakeTools(),
+        tracer=tracer,
+        executor=object(),
+        check_db=False,
+        trace_requested=True,
+    )
+    assert artifacts["status"] == "completed"
+    assert artifacts["report"]["mode"] == "full"
+    assert len(artifacts["evidence"]) == 6
+    assert any(event["event_type"] == "quality_review" for event in artifacts["events"])
+    assert artifacts["usage"]["model_calls"] == 5
+    assert set(artifacts["per_agent"]) == {
+        "data_analyst",
+        "insight_generator",
+        "report_generator",
+        "quality_checker",
+    }
+    assert artifacts["trace_id"] == "trace-eval"
+    assert tracer.finished[-1]["status"] == "completed"
+    assert tracer.flushes == 1
+    assert len(tracer.generations) == 5

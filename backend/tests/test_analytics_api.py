@@ -258,7 +258,7 @@ def test_dataset_architecture_v2_run_fields_quality_and_sanitized_events(client,
         "graph": "graph-v2",
         "agents": "agents-v2",
         "guardrails": "guardrails-v2",
-        "prompt": "prompt-v2",
+        "prompt": "prompt-v2.1",
         "tools": "tools-v1",
     }
     assert queued_body["quality"] is None

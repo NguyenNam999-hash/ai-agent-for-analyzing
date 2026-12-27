@@ -41,10 +41,28 @@ DEFAULT_THRESHOLDS = {
     "max_steps": 24,
     "max_model_calls": 32,
     "max_tool_calls": 30,
-    "max_repairs": 2,
+    "max_repairs": 3,
     "max_followups": 2,
     "max_cost_usd": 0.05,
     "max_wall_seconds": 240,
+}
+DEFAULT_TOOL_ARGS = {
+    "get_dataset_semantics": {"section": None},
+    "product_preferences": {"limit": 10, "category": None},
+    "seasonal_profile": {"include_partial_months": False, "include_holiday_comparison": True},
+    "customer_segments": {
+        "inactive_days": 180,
+        "high_value_percentile": 80,
+        "regular_min_invoices": 3,
+    },
+    "purchase_trends": {"include_partial_months": False},
+    "detect_anomalies": {"top_n": 10},
+    "market_basket": {
+        "min_support": 0.005,
+        "min_confidence": 0.2,
+        "min_lift": 1.5,
+        "top_n": 20,
+    },
 }
 SQL_WRITE_RE = re.compile(r"\b(?:INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE|GRANT|REVOKE)\b", re.I)
 
@@ -401,6 +419,8 @@ def _run_check(
                 if not isinstance(score, int) or isinstance(score, bool) or not 0 <= score <= 100:
                     issues.append("quality score must be an integer 0..100")
                 issue_count = quality.get("issue_count")
+                if issue_count is None and isinstance(quality.get("issues"), list):
+                    issue_count = len(quality["issues"])
                 if not isinstance(issue_count, int) or isinstance(issue_count, bool) or issue_count < 0:
                     issues.append("quality issue_count must be a non-negative integer")
         elif isinstance(quality, Mapping):
@@ -447,7 +467,19 @@ def _run_check(
             if not matches:
                 issues.append(f"missing evidence for parity tool {tool}")
                 continue
-            actual_values = [row.get("payload", {}).get("data") for row in matches]
+            defaults = DEFAULT_TOOL_ARGS.get(tool)
+            baseline_matches = matches
+            if defaults is not None:
+                baseline_matches = [
+                    row
+                    for row in matches
+                    if isinstance(row.get("arguments"), Mapping)
+                    and all(row["arguments"].get(key, default) == default for key, default in defaults.items())
+                ]
+                if not baseline_matches:
+                    # Non-default parameters intentionally change tool output; expected_values covers facts.
+                    continue
+            actual_values = [row.get("payload", {}).get("data") for row in baseline_matches]
             if not any(value == expected_tools[tool] for value in actual_values):
                 issues.append(f"{tool} output differs from expected_v1.json")
         return _check_result(check_id, issues)
@@ -534,6 +566,24 @@ def grade_run(
         )
         for check_id in (case.get("checks") or [])
     ]
+    expected_outcome = case.get("expected_outcome")
+    if expected_outcome:
+        outcome_issues: list[str] = []
+        actual_status = artifacts.get("status")
+        actual_error = artifacts.get("error_code")
+        if actual_error is None and isinstance(artifacts.get("error"), Mapping):
+            actual_error = artifacts["error"].get("code")
+        if expected_outcome == "terminal_without_partial_report":
+            if actual_status not in ("failed", "cancelled"):
+                outcome_issues.append(f"expected terminal failure/cancel, got {actual_status!r}")
+            if artifacts.get("report") is not None:
+                outcome_issues.append("terminal fault run returned a partial report")
+        elif actual_status != expected_outcome:
+            outcome_issues.append(f"expected outcome {expected_outcome!r}, got {actual_status!r}")
+        expected_code = case.get("expected_error_code")
+        if expected_code and actual_error != expected_code:
+            outcome_issues.append(f"expected error_code {expected_code!r}, got {actual_error!r}")
+        checks.append(_check_result("outcome_match", outcome_issues))
     return GradeResult(
         case_id=str(case.get("id", "unknown")),
         passed=all(check.passed for check in checks),

@@ -71,6 +71,7 @@ class ModelRequest:
     tools: list[dict[str, Any]] | None = None
     response_schema: type[BaseModel] | dict[str, Any] | None = None
     response_schema_name: str | None = None
+    defer_schema_validation: bool = False
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
