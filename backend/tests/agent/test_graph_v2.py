@@ -461,6 +461,40 @@ def test_policy_refusal_cancel_recursion_limit_and_allowlists():
     assert "finalize_report" not in names
 
 
+@pytest.mark.parametrize(
+    ("target", "previous"),
+    [
+        ("data_analyst", "input_guard"),
+        ("evidence_gate", "data_analyst"),
+        ("insight_generator", "evidence_gate"),
+        ("report_generator", "insight_generator"),
+        ("quality_checker", "report_generator"),
+        ("deterministic_validator", "quality_checker"),
+        ("renderer", "deterministic_validator"),
+        ("finalize", "renderer"),
+    ],
+)
+def test_cancel_before_each_graph_stage_stops_with_cancelled(target, previous):
+    cancelled = {"value": False}
+
+    def record_event(event):
+        if event.get("event_type") == "node_completed" and event.get("node_name") == previous:
+            cancelled["value"] = True
+
+    hooks = RuntimeHooks(
+        is_cancelled=lambda: cancelled["value"],
+        record_event=record_event,
+        clock=lambda: 1.0,
+    )
+    deps = _deps(_full_responses(), hooks=hooks)
+    graph = build_graph(deps, checkpointer=InMemorySaver())
+    with pytest.raises(RunFailure) as exc:
+        graph.invoke(_state(), {"configurable": {"thread_id": f"cancel-{target}"}})
+    assert exc.value.code == "CANCELLED"
+    checkpoint = graph.get_state({"configurable": {"thread_id": f"cancel-{target}"}})
+    assert checkpoint.values.get("final_status") != "completed"
+
+
 def test_state_events_and_checkpoints_do_not_contain_reasoning_or_secrets():
     responses = _full_responses()
     responses[2].raw_usage["reasoning_content"] = "internal reasoning SECRET_COT"

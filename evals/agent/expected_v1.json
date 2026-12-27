@@ -1,0 +1,2664 @@
+{
+  "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+  "generated_from": "AnalyticsTools deterministic default arguments",
+  "schema_version": "1.0",
+  "source_sha256": "0faae41e0f8beb489f8535630f953d4eb3260e8b7f7b8243f8b874115c35f27c",
+  "tools": {
+    "customer_segments": {
+      "caveats": [
+        "Segmentation is a heuristic RFM-style rule set, not a churn label or predictive model.",
+        "Guest clean lines (226,882) are excluded; segment revenue shares use identified-customer revenue.",
+        "Parameters can be changed; default segment counts are specific to the listed parameters."
+      ],
+      "parameters": {
+        "as_of_date": "2022-12-10",
+        "high_value_monetary_threshold_vnd": 129554400.0,
+        "high_value_percentile": 80,
+        "inactive_days": 180,
+        "regular_min_invoices": 3
+      },
+      "scope": {
+        "as_of_date": "2022-12-10",
+        "currency": "VND",
+        "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+        "date_from": "2020-12-01",
+        "date_to": "2022-12-09",
+        "grain": "one row per clean sale line (retail_vn.v_sales_lines)"
+      },
+      "segments": [
+        {
+          "avg_frequency": 24.3,
+          "avg_monetary_vnd": 472893378.99,
+          "avg_recency_days": 29.8,
+          "customer_share_pct": 11.88,
+          "customers": 695,
+          "definition": "Active and monetary at or above the configured percentile among active customers.",
+          "revenue_share_pct": 63.97,
+          "revenue_vnd": 328660898400,
+          "segment": "high_value"
+        },
+        {
+          "avg_frequency": 6.5,
+          "avg_monetary_vnd": 54730481.48,
+          "avg_recency_days": 50.4,
+          "customer_share_pct": 31.84,
+          "customers": 1863,
+          "definition": "Active, not high-value, and frequency at or above regular_min_invoices.",
+          "revenue_share_pct": 19.85,
+          "revenue_vnd": 101962887000,
+          "segment": "regular"
+        },
+        {
+          "avg_frequency": 1.5,
+          "avg_monetary_vnd": 15283296.28,
+          "avg_recency_days": 62.0,
+          "customer_share_pct": 15.6,
+          "customers": 913,
+          "definition": "Active, not high-value, and frequency below regular_min_invoices.",
+          "revenue_share_pct": 2.72,
+          "revenue_vnd": 13953649500,
+          "segment": "occasional"
+        },
+        {
+          "avg_frequency": 2.6,
+          "avg_monetary_vnd": 29051165.27,
+          "avg_recency_days": 421.4,
+          "customer_share_pct": 40.69,
+          "customers": 2381,
+          "definition": "Recency greater than inactive_days.",
+          "revenue_share_pct": 13.46,
+          "revenue_vnd": 69170824500,
+          "segment": "inactive"
+        }
+      ],
+      "totals": {
+        "guest_clean_lines": 226882,
+        "guest_revenue_note": "Guest clean lines are excluded from customer segmentation because customer_id is null.",
+        "identified_customers": 5852,
+        "identified_revenue_vnd": 513748259400,
+        "total_clean_revenue_vnd": 591028663200
+      }
+    },
+    "detect_anomalies": {
+      "caveats": [
+        "Candidates are review prompts, not fraud or error labels; wholesale orders and legitimate price changes can trigger thresholds.",
+        "Operational flags come from fact_invoice_lines outside clean sales; statistical candidates come from v_sales_lines.",
+        "Thresholds are conventional robust rules and can be tuned only with explicit parameter/version changes."
+      ],
+      "frequency_bursts": {
+        "candidates": [
+          {
+            "customer_id": 17850,
+            "max_invoices_in_7_days": 40,
+            "total_invoices": 155
+          },
+          {
+            "customer_id": 12748,
+            "max_invoices_in_7_days": 24,
+            "total_invoices": 322
+          },
+          {
+            "customer_id": 14911,
+            "max_invoices_in_7_days": 13,
+            "total_invoices": 373
+          },
+          {
+            "customer_id": 13694,
+            "max_invoices_in_7_days": 11,
+            "total_invoices": 143
+          },
+          {
+            "customer_id": 17448,
+            "max_invoices_in_7_days": 11,
+            "total_invoices": 41
+          },
+          {
+            "customer_id": 18102,
+            "max_invoices_in_7_days": 10,
+            "total_invoices": 145
+          },
+          {
+            "customer_id": 12482,
+            "max_invoices_in_7_days": 10,
+            "total_invoices": 27
+          },
+          {
+            "customer_id": 15061,
+            "max_invoices_in_7_days": 9,
+            "total_invoices": 127
+          },
+          {
+            "customer_id": 17961,
+            "max_invoices_in_7_days": 9,
+            "total_invoices": 100
+          },
+          {
+            "customer_id": 13093,
+            "max_invoices_in_7_days": 8,
+            "total_invoices": 55
+          }
+        ],
+        "customer_count": 109,
+        "threshold_max_7d_invoices": 4
+      },
+      "operational_flags": {
+        "adjustment": {
+          "amount_vnd": -4428422400,
+          "line_count": 6
+        },
+        "cancellation": {
+          "amount_vnd": -43959109800,
+          "line_count": 19165
+        },
+        "negative_price": {
+          "amount_vnd": -4760284200,
+          "line_count": 5
+        },
+        "non_product": {
+          "amount_vnd": -2146109460,
+          "line_count": 5828
+        },
+        "return": {
+          "amount_vnd": -43970316900,
+          "line_count": 22557
+        },
+        "zero_price": {
+          "amount_vnd": 0,
+          "line_count": 6024
+        }
+      },
+      "order_value_outliers": {
+        "candidates": [
+          {
+            "amount_vnd": 5054088000,
+            "customer_id": 16446,
+            "invoice_id": "581483",
+            "line_count": 1,
+            "total_quantity": 80995
+          },
+          {
+            "amount_vnd": 2315508000,
+            "customer_id": 12346,
+            "invoice_id": "541431",
+            "line_count": 1,
+            "total_quantity": 74215
+          },
+          {
+            "amount_vnd": 1588228200,
+            "customer_id": null,
+            "invoice_id": "574941",
+            "line_count": 101,
+            "total_quantity": 14149
+          },
+          {
+            "amount_vnd": 1519617300,
+            "customer_id": null,
+            "invoice_id": "576365",
+            "line_count": 99,
+            "total_quantity": 13956
+          },
+          {
+            "amount_vnd": 1495349700,
+            "customer_id": null,
+            "invoice_id": "533027",
+            "line_count": 111,
+            "total_quantity": 13387
+          },
+          {
+            "amount_vnd": 1359989100,
+            "customer_id": null,
+            "invoice_id": "531516",
+            "line_count": 115,
+            "total_quantity": 12410
+          },
+          {
+            "amount_vnd": 1321548000,
+            "customer_id": 14156,
+            "invoice_id": "493819",
+            "line_count": 94,
+            "total_quantity": 25018
+          },
+          {
+            "amount_vnd": 1169100000,
+            "customer_id": 15098,
+            "invoice_id": "556444",
+            "line_count": 1,
+            "total_quantity": 60
+          },
+          {
+            "amount_vnd": 995034000,
+            "customer_id": 17450,
+            "invoice_id": "524181",
+            "line_count": 13,
+            "total_quantity": 8172
+          },
+          {
+            "amount_vnd": 950944800,
+            "customer_id": 17450,
+            "invoice_id": "567423",
+            "line_count": 12,
+            "total_quantity": 12572
+          }
+        ],
+        "count": 35
+      },
+      "price_deviation_candidates": {
+        "candidates": [
+          {
+            "description": "FLAG OF ST GEORGE CAR FLAG",
+            "deviation_pct": 275411.9,
+            "invoice_id": "507637",
+            "median_price_vnd": 12600,
+            "stock_code": "84016",
+            "unit_price_vnd": 34714500
+          },
+          {
+            "description": "FLAG OF ST GEORGE CAR FLAG",
+            "deviation_pct": 206516.67,
+            "invoice_id": "502451",
+            "median_price_vnd": 12600,
+            "stock_code": "84016",
+            "unit_price_vnd": 26033700
+          },
+          {
+            "description": "FLAG OF ST GEORGE CAR FLAG",
+            "deviation_pct": 97138.1,
+            "invoice_id": "506571",
+            "median_price_vnd": 12600,
+            "stock_code": "84016",
+            "unit_price_vnd": 12252000
+          },
+          {
+            "description": "FLAG OF ST GEORGE CAR FLAG",
+            "deviation_pct": 66745.24,
+            "invoice_id": "500315",
+            "median_price_vnd": 12600,
+            "stock_code": "84016",
+            "unit_price_vnd": 8422500
+          },
+          {
+            "description": "FLAG OF ST GEORGE CAR FLAG",
+            "deviation_pct": 64726.19,
+            "invoice_id": "513439",
+            "median_price_vnd": 12600,
+            "stock_code": "84016",
+            "unit_price_vnd": 8168100
+          },
+          {
+            "description": "FLAG OF ST GEORGE CAR FLAG",
+            "deviation_pct": 22188.1,
+            "invoice_id": "500586",
+            "median_price_vnd": 12600,
+            "stock_code": "84016",
+            "unit_price_vnd": 2808300
+          },
+          {
+            "description": "FLAG OF ST GEORGE CAR FLAG",
+            "deviation_pct": 22188.1,
+            "invoice_id": "502469",
+            "median_price_vnd": 12600,
+            "stock_code": "84016",
+            "unit_price_vnd": 2808300
+          },
+          {
+            "description": "PICNIC BASKET WICKER SMALL",
+            "deviation_pct": 10815.97,
+            "invoice_id": "556444",
+            "median_price_vnd": 178500,
+            "stock_code": "22502",
+            "unit_price_vnd": 19485000
+          },
+          {
+            "description": "PICNIC BASKET WICKER SMALL",
+            "deviation_pct": 10815.97,
+            "invoice_id": "556446",
+            "median_price_vnd": 178500,
+            "stock_code": "22502",
+            "unit_price_vnd": 19485000
+          },
+          {
+            "description": "FLAG OF ST GEORGE CAR FLAG",
+            "deviation_pct": 5978.57,
+            "invoice_id": "506393",
+            "median_price_vnd": 12600,
+            "stock_code": "84016",
+            "unit_price_vnd": 765900
+          }
+        ],
+        "count": 196664
+      },
+      "scope": {
+        "as_of_date": "2022-12-10",
+        "currency": "VND",
+        "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+        "date_from": "2020-12-01",
+        "date_to": "2022-12-09",
+        "grain": "one row per clean sale line (retail_vn.v_sales_lines)"
+      },
+      "sku_quantity_outliers": {
+        "candidates": [
+          {
+            "description": "MEDIUM CERAMIC TOP STORAGE JAR",
+            "invoice_id": "541431",
+            "quantity": 74215,
+            "sku_iqr_upper_fence": 42.0,
+            "stock_code": "23166"
+          },
+          {
+            "description": "BLACK AND WHITE PAISLEY FLOWER MUG",
+            "invoice_id": "497946",
+            "quantity": 19152,
+            "sku_iqr_upper_fence": 45.0,
+            "stock_code": "37410"
+          },
+          {
+            "description": "SET/6 WOODLAND PAPER PLATES",
+            "invoice_id": "501534",
+            "quantity": 12960,
+            "sku_iqr_upper_fence": 42.0,
+            "stock_code": "21091"
+          },
+          {
+            "description": "SET/6 STRAWBERRY PAPER CUPS",
+            "invoice_id": "501534",
+            "quantity": 12960,
+            "sku_iqr_upper_fence": 42.0,
+            "stock_code": "21099"
+          },
+          {
+            "description": "SET/6 WOODLAND PAPER CUPS",
+            "invoice_id": "501534",
+            "quantity": 12744,
+            "sku_iqr_upper_fence": 42.0,
+            "stock_code": "21085"
+          },
+          {
+            "description": "SET/6 STRAWBERRY PAPER PLATES",
+            "invoice_id": "501534",
+            "quantity": 12480,
+            "sku_iqr_upper_fence": 42.75,
+            "stock_code": "21092"
+          },
+          {
+            "description": "PACK OF 12 RED RETROSPOT TISSUES",
+            "invoice_id": "502269",
+            "quantity": 10000,
+            "sku_iqr_upper_fence": 87.0,
+            "stock_code": "21980"
+          },
+          {
+            "description": "PACK OF 12 WOODLAND TISSUES",
+            "invoice_id": "502269",
+            "quantity": 10000,
+            "sku_iqr_upper_fence": 93.0,
+            "stock_code": "21981"
+          },
+          {
+            "description": "PACK OF 12 SUKI TISSUES",
+            "invoice_id": "502269",
+            "quantity": 10000,
+            "sku_iqr_upper_fence": 90.0,
+            "stock_code": "21982"
+          },
+          {
+            "description": "PACK OF 12 PINK PAISLEY TISSUES",
+            "invoice_id": "502269",
+            "quantity": 10000,
+            "sku_iqr_upper_fence": 90.0,
+            "stock_code": "21984"
+          }
+        ],
+        "flagged_line_count": 53368,
+        "flagged_sku_count": 3445
+      },
+      "thresholds": {
+        "frequency_burst_p99_max_7d_invoices": 4.0,
+        "frequency_burst_threshold_max_7d_invoices": 4,
+        "frequency_window_days": 7,
+        "order_log": {
+          "fence": 20.001092922363497,
+          "iqr": 1.1682189102312233,
+          "median": 16.018717206978042,
+          "outlier_count": 35,
+          "q1": 15.328217281438603,
+          "q3": 16.496436191669826
+        },
+        "order_value_rule": "ln(invoice_total_vnd) > Q3 + 3*(Q3-Q1)",
+        "price_deviation_min_pct": 50.0,
+        "price_deviation_rule": "abs(unit_price_vnd - SKU median)/SKU median >= 0.5; SKUs need >=20 clean lines",
+        "sku_min_clean_lines": 20,
+        "sku_quantity_rule": "quantity > SKU Q3 + 3*(SKU Q3-Q1); SKUs need >=20 clean positive lines"
+      }
+    },
+    "get_dataset_semantics": {
+      "caveats": [
+        "The dataset is a synthetic benchmark derived from UK Online Retail II; do not present it as real Vietnamese consumer behavior.",
+        "Clean sales exclude cancellations, returns, zero/negative prices and non-product codes; use fact_invoice_lines for operational flags.",
+        "Monetary values are nominal VND; there is no cost, margin, promotion or demographic data.",
+        "Tet/holiday flags label the calendar but source seasonality peaks in November-December; Tet-window per-day activity is lower in this benchmark.",
+        "Guest clean lines (226,882) have no customer_id and cannot be assigned to customer segments."
+      ],
+      "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+      "metrics": {
+        "basket_confidence_A_to_B": "invoice_count(pair) / invoice_count(A)",
+        "basket_lift_A_to_B": "(invoice_count(pair) * N) / (invoice_count(A) * invoice_count(B))",
+        "basket_support": "invoice_count(pair) / clean_invoice_count",
+        "complete_month": "month fully inside date_from..date_to; excludes partial 2022-12",
+        "customer_frequency": "count(distinct invoice_id) per identified customer",
+        "customer_monetary_vnd": "sum(line_amount_vnd) per identified customer",
+        "customer_recency_days": "as_of_date 2022-12-10 minus max(invoice_date)",
+        "invoice_count": "count(distinct invoice_id)",
+        "order_value_outlier": "ln(invoice_total) > Q3 + 3*(Q3-Q1)",
+        "price_deviation": "abs(unit_price - SKU median)/SKU median >= 0.5 for SKUs with >=20 clean lines",
+        "revenue_vnd": "sum(line_amount_vnd) on v_sales_lines",
+        "seasonal_weekday": "ISO day_of_week 1=Monday..7=Sunday over all clean lines",
+        "segments": "inactive if recency > inactive_days; high_value if active and monetary >= percentile among active; regular if active, non-high and frequency >= regular_min_invoices; occasional otherwise",
+        "sku_quantity_outlier": "quantity > SKU Q3 + 3*(SKU Q3-Q1) for SKUs with >=20 clean lines",
+        "tet_period": "7 days before through 7 days after Tet day; 30 calendar days in 2021-2022",
+        "units": "sum(quantity) on v_sales_lines"
+      },
+      "scope": {
+        "as_of_date": "2022-12-10",
+        "clean_invoice_count": 39517,
+        "clean_revenue_vnd": 591028663200,
+        "clean_sales_rows": 1015072,
+        "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+        "date_from": "2020-12-01",
+        "date_to": "2022-12-09",
+        "guest_clean_lines": 226882,
+        "identified_clean_customers": 5852,
+        "source_note": "Synthetic benchmark derived from UCI Online Retail II (UK giftware wholesaler); not real Vietnamese consumer data."
+      },
+      "source_note": "Synthetic benchmark derived from UCI Online Retail II (UK giftware wholesaler); not real Vietnamese consumer data.",
+      "tables": {
+        "basket_item_stats": "Precomputed invoice counts per product in clean baskets.",
+        "basket_pair_stats": "Precomputed co-invoice counts for product pairs (pairs with invoice_count >= 10).",
+        "dataset_metadata": "Dataset version and clean-sales summary.",
+        "dim_calendar": "Date parts, ISO weekday, weekend, Vietnamese public holiday and Tet-period flags.",
+        "dim_customers": "Synthetic province/region assignment for identified customers.",
+        "dim_products": "Product description, category, non-product and seasonal flags.",
+        "fact_invoice_lines": "All canonical invoice lines including cancellations, returns, zero/negative prices and non-product codes.",
+        "v_invoice_sales_summary": "One row per clean invoice with line count, total quantity, total VND.",
+        "v_sales_lines": "Clean physical-product sales: excludes non-products, cancellations, returns, non-positive prices."
+      }
+    },
+    "market_basket": {
+      "baskets": 39517,
+      "caveats": [
+        "Association rules describe co-occurrence in invoices, not causation or recommendation lift in a live campaign.",
+        "Low-support rules are noisier; defaults require support >= 0.005, confidence >= 0.2 and lift >= 1.5.",
+        "v1 computes pair rules only (2-item itemsets); items with a single outlier quantity still count as one basket."
+      ],
+      "items": 4725,
+      "pair_count_at_support": 4293,
+      "parameters": {
+        "min_confidence": 0.2,
+        "min_lift": 1.5,
+        "min_pair_invoice_count": 198,
+        "min_support": 0.005,
+        "top_n": 20
+      },
+      "scope": {
+        "as_of_date": "2022-12-10",
+        "currency": "VND",
+        "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+        "date_from": "2020-12-01",
+        "date_to": "2022-12-09",
+        "grain": "one row per clean sale line (retail_vn.v_sales_lines)"
+      },
+      "top_pairs": [
+        {
+          "confidence_a_to_b": 0.63608,
+          "confidence_a_to_b_pct": 63.61,
+          "confidence_b_to_a": 0.355844,
+          "confidence_b_to_a_pct": 35.58,
+          "invoice_count": 1428,
+          "lift_a_to_b": 6.264,
+          "lift_b_to_a": 6.264,
+          "stock_code_a": "22386",
+          "stock_code_b": "85099B",
+          "support": 0.036136,
+          "support_pct": 3.614
+        },
+        {
+          "confidence_a_to_b": 0.570202,
+          "confidence_a_to_b_pct": 57.02,
+          "confidence_b_to_a": 0.330924,
+          "confidence_b_to_a_pct": 33.09,
+          "invoice_count": 1328,
+          "lift_a_to_b": 5.615,
+          "lift_b_to_a": 5.615,
+          "stock_code_a": "21931",
+          "stock_code_b": "85099B",
+          "support": 0.033606,
+          "support_pct": 3.361
+        },
+        {
+          "confidence_a_to_b": 0.705682,
+          "confidence_a_to_b_pct": 70.57,
+          "confidence_b_to_a": 0.227306,
+          "confidence_b_to_a_pct": 22.73,
+          "invoice_count": 1242,
+          "lift_a_to_b": 5.104,
+          "lift_b_to_a": 5.104,
+          "stock_code_a": "21733",
+          "stock_code_b": "85123A",
+          "support": 0.03143,
+          "support_pct": 3.143
+        },
+        {
+          "confidence_a_to_b": 0.393325,
+          "confidence_a_to_b_pct": 39.33,
+          "confidence_b_to_a": 0.511272,
+          "confidence_b_to_a_pct": 51.13,
+          "invoice_count": 1202,
+          "lift_a_to_b": 6.611,
+          "lift_b_to_a": 6.611,
+          "stock_code_a": "20725",
+          "stock_code_b": "20727",
+          "support": 0.030417,
+          "support_pct": 3.042
+        },
+        {
+          "confidence_a_to_b": 0.3839,
+          "confidence_a_to_b_pct": 38.39,
+          "confidence_b_to_a": 0.562764,
+          "confidence_b_to_a_pct": 56.28,
+          "invoice_count": 1197,
+          "lift_a_to_b": 7.132,
+          "lift_b_to_a": 7.132,
+          "stock_code_a": "21212",
+          "stock_code_b": "84991",
+          "support": 0.030291,
+          "support_pct": 3.029
+        },
+        {
+          "confidence_a_to_b": 0.296287,
+          "confidence_a_to_b_pct": 29.63,
+          "confidence_b_to_a": 0.64097,
+          "confidence_b_to_a_pct": 64.1,
+          "invoice_count": 1189,
+          "lift_a_to_b": 6.312,
+          "lift_b_to_a": 6.312,
+          "stock_code_a": "85099B",
+          "stock_code_b": "85099F",
+          "support": 0.030088,
+          "support_pct": 3.009
+        },
+        {
+          "confidence_a_to_b": 0.385144,
+          "confidence_a_to_b_pct": 38.51,
+          "confidence_b_to_a": 0.490826,
+          "confidence_b_to_a_pct": 49.08,
+          "invoice_count": 1177,
+          "lift_a_to_b": 6.347,
+          "lift_b_to_a": 6.347,
+          "stock_code_a": "20725",
+          "stock_code_b": "22383",
+          "support": 0.029785,
+          "support_pct": 2.978
+        },
+        {
+          "confidence_a_to_b": 0.530566,
+          "confidence_a_to_b_pct": 53.06,
+          "confidence_b_to_a": 0.289808,
+          "confidence_b_to_a_pct": 28.98,
+          "invoice_count": 1163,
+          "lift_a_to_b": 5.225,
+          "lift_b_to_a": 5.225,
+          "stock_code_a": "22411",
+          "stock_code_b": "85099B",
+          "support": 0.02943,
+          "support_pct": 2.943
+        },
+        {
+          "confidence_a_to_b": 0.378272,
+          "confidence_a_to_b_pct": 37.83,
+          "confidence_b_to_a": 0.548908,
+          "confidence_b_to_a_pct": 54.89,
+          "invoice_count": 1156,
+          "lift_a_to_b": 7.098,
+          "lift_b_to_a": 7.098,
+          "stock_code_a": "20725",
+          "stock_code_b": "22384",
+          "support": 0.029253,
+          "support_pct": 2.925
+        },
+        {
+          "confidence_a_to_b": 0.555334,
+          "confidence_a_to_b_pct": 55.53,
+          "confidence_b_to_a": 0.541039,
+          "confidence_b_to_a_pct": 54.1,
+          "invoice_count": 1114,
+          "lift_a_to_b": 10.658,
+          "lift_b_to_a": 10.658,
+          "stock_code_a": "82482",
+          "stock_code_b": "82494L",
+          "support": 0.02819,
+          "support_pct": 2.819
+        },
+        {
+          "confidence_a_to_b": 0.277349,
+          "confidence_a_to_b_pct": 27.73,
+          "confidence_b_to_a": 0.592652,
+          "confidence_b_to_a_pct": 59.27,
+          "invoice_count": 1113,
+          "lift_a_to_b": 5.836,
+          "lift_b_to_a": 5.836,
+          "stock_code_a": "85099B",
+          "stock_code_b": "85099C",
+          "support": 0.028165,
+          "support_pct": 2.817
+        },
+        {
+          "confidence_a_to_b": 0.356318,
+          "confidence_a_to_b_pct": 35.63,
+          "confidence_b_to_a": 0.557451,
+          "confidence_b_to_a_pct": 55.75,
+          "invoice_count": 1111,
+          "lift_a_to_b": 7.065,
+          "lift_b_to_a": 7.065,
+          "stock_code_a": "21212",
+          "stock_code_b": "21977",
+          "support": 0.028114,
+          "support_pct": 2.811
+        },
+        {
+          "confidence_a_to_b": 0.748313,
+          "confidence_a_to_b_pct": 74.83,
+          "confidence_b_to_a": 0.455441,
+          "confidence_b_to_a_pct": 45.54,
+          "invoice_count": 1109,
+          "lift_a_to_b": 12.144,
+          "lift_b_to_a": 12.144,
+          "stock_code_a": "21231",
+          "stock_code_b": "21232",
+          "support": 0.028064,
+          "support_pct": 2.806
+        },
+        {
+          "confidence_a_to_b": 0.361584,
+          "confidence_a_to_b_pct": 36.16,
+          "confidence_b_to_a": 0.275355,
+          "confidence_b_to_a_pct": 27.54,
+          "invoice_count": 1105,
+          "lift_a_to_b": 3.561,
+          "lift_b_to_a": 3.561,
+          "stock_code_a": "20725",
+          "stock_code_b": "85099B",
+          "support": 0.027963,
+          "support_pct": 2.796
+        },
+        {
+          "confidence_a_to_b": 0.529238,
+          "confidence_a_to_b_pct": 52.92,
+          "confidence_b_to_a": 0.679924,
+          "confidence_b_to_a_pct": 67.99,
+          "invoice_count": 1077,
+          "lift_a_to_b": 13.203,
+          "lift_b_to_a": 13.203,
+          "stock_code_a": "20724",
+          "stock_code_b": "22356",
+          "support": 0.027254,
+          "support_pct": 2.725
+        },
+        {
+          "confidence_a_to_b": 0.342277,
+          "confidence_a_to_b_pct": 34.23,
+          "confidence_b_to_a": 0.506047,
+          "confidence_b_to_a_pct": 50.6,
+          "invoice_count": 1046,
+          "lift_a_to_b": 6.544,
+          "lift_b_to_a": 6.544,
+          "stock_code_a": "20725",
+          "stock_code_b": "20728",
+          "support": 0.02647,
+          "support_pct": 2.647
+        },
+        {
+          "confidence_a_to_b": 0.764228,
+          "confidence_a_to_b_pct": 76.42,
+          "confidence_b_to_a": 0.726124,
+          "confidence_b_to_a_pct": 72.61,
+          "invoice_count": 1034,
+          "lift_a_to_b": 21.208,
+          "lift_b_to_a": 21.208,
+          "stock_code_a": "22697",
+          "stock_code_b": "22699",
+          "support": 0.026166,
+          "support_pct": 2.617
+        },
+        {
+          "confidence_a_to_b": 0.337042,
+          "confidence_a_to_b_pct": 33.7,
+          "confidence_b_to_a": 0.534787,
+          "confidence_b_to_a_pct": 53.48,
+          "invoice_count": 1030,
+          "lift_a_to_b": 6.915,
+          "lift_b_to_a": 6.915,
+          "stock_code_a": "20725",
+          "stock_code_b": "20726",
+          "support": 0.026065,
+          "support_pct": 2.606
+        },
+        {
+          "confidence_a_to_b": 0.47608,
+          "confidence_a_to_b_pct": 47.61,
+          "confidence_b_to_a": 0.42744,
+          "confidence_b_to_a_pct": 42.74,
+          "invoice_count": 1025,
+          "lift_a_to_b": 7.845,
+          "lift_b_to_a": 7.845,
+          "stock_code_a": "22382",
+          "stock_code_b": "22383",
+          "support": 0.025938,
+          "support_pct": 2.594
+        },
+        {
+          "confidence_a_to_b": 0.430455,
+          "confidence_a_to_b_pct": 43.05,
+          "confidence_b_to_a": 0.422018,
+          "confidence_b_to_a_pct": 42.2,
+          "invoice_count": 1012,
+          "lift_a_to_b": 7.094,
+          "lift_b_to_a": 7.094,
+          "stock_code_a": "20727",
+          "stock_code_b": "22383",
+          "support": 0.025609,
+          "support_pct": 2.561
+        }
+      ],
+      "top_rules": [
+        {
+          "antecedent": "22921",
+          "confidence": 0.927273,
+          "confidence_pct": 92.73,
+          "consequent": "22918",
+          "invoice_count": 204,
+          "lift": 147.161,
+          "support": 0.005162,
+          "support_pct": 0.516
+        },
+        {
+          "antecedent": "22918",
+          "confidence": 0.819277,
+          "confidence_pct": 81.93,
+          "consequent": "22921",
+          "invoice_count": 204,
+          "lift": 147.161,
+          "support": 0.005162,
+          "support_pct": 0.516
+        },
+        {
+          "antecedent": "22916",
+          "confidence": 0.931727,
+          "confidence_pct": 93.17,
+          "consequent": "22917",
+          "invoice_count": 232,
+          "lift": 146.107,
+          "support": 0.005871,
+          "support_pct": 0.587
+        },
+        {
+          "antecedent": "22917",
+          "confidence": 0.920635,
+          "confidence_pct": 92.06,
+          "consequent": "22916",
+          "invoice_count": 232,
+          "lift": 146.107,
+          "support": 0.005871,
+          "support_pct": 0.587
+        },
+        {
+          "antecedent": "22921",
+          "confidence": 0.909091,
+          "confidence_pct": 90.91,
+          "consequent": "22916",
+          "invoice_count": 200,
+          "lift": 144.275,
+          "support": 0.005061,
+          "support_pct": 0.506
+        },
+        {
+          "antecedent": "22916",
+          "confidence": 0.803213,
+          "confidence_pct": 80.32,
+          "consequent": "22921",
+          "invoice_count": 200,
+          "lift": 144.275,
+          "support": 0.005061,
+          "support_pct": 0.506
+        },
+        {
+          "antecedent": "22916",
+          "confidence": 0.899598,
+          "confidence_pct": 89.96,
+          "consequent": "22918",
+          "invoice_count": 224,
+          "lift": 142.769,
+          "support": 0.005668,
+          "support_pct": 0.567
+        },
+        {
+          "antecedent": "22918",
+          "confidence": 0.899598,
+          "confidence_pct": 89.96,
+          "consequent": "22916",
+          "invoice_count": 224,
+          "lift": 142.769,
+          "support": 0.005668,
+          "support_pct": 0.567
+        },
+        {
+          "antecedent": "22921",
+          "confidence": 0.904545,
+          "confidence_pct": 90.45,
+          "consequent": "22917",
+          "invoice_count": 199,
+          "lift": 141.845,
+          "support": 0.005036,
+          "support_pct": 0.504
+        },
+        {
+          "antecedent": "22917",
+          "confidence": 0.789683,
+          "confidence_pct": 78.97,
+          "consequent": "22921",
+          "invoice_count": 199,
+          "lift": 141.845,
+          "support": 0.005036,
+          "support_pct": 0.504
+        },
+        {
+          "antecedent": "22918",
+          "confidence": 0.903614,
+          "confidence_pct": 90.36,
+          "consequent": "22917",
+          "invoice_count": 225,
+          "lift": 141.699,
+          "support": 0.005694,
+          "support_pct": 0.569
+        },
+        {
+          "antecedent": "22917",
+          "confidence": 0.892857,
+          "confidence_pct": 89.29,
+          "consequent": "22918",
+          "invoice_count": 225,
+          "lift": 141.699,
+          "support": 0.005694,
+          "support_pct": 0.569
+        },
+        {
+          "antecedent": "22919",
+          "confidence": 0.883065,
+          "confidence_pct": 88.31,
+          "consequent": "22918",
+          "invoice_count": 219,
+          "lift": 140.145,
+          "support": 0.005542,
+          "support_pct": 0.554
+        },
+        {
+          "antecedent": "22918",
+          "confidence": 0.879518,
+          "confidence_pct": 87.95,
+          "consequent": "22919",
+          "invoice_count": 219,
+          "lift": 140.145,
+          "support": 0.005542,
+          "support_pct": 0.554
+        },
+        {
+          "antecedent": "22918",
+          "confidence": 0.891566,
+          "confidence_pct": 89.16,
+          "consequent": "22920",
+          "invoice_count": 222,
+          "lift": 139.81,
+          "support": 0.005618,
+          "support_pct": 0.562
+        },
+        {
+          "antecedent": "22920",
+          "confidence": 0.880952,
+          "confidence_pct": 88.1,
+          "consequent": "22918",
+          "invoice_count": 222,
+          "lift": 139.81,
+          "support": 0.005618,
+          "support_pct": 0.562
+        },
+        {
+          "antecedent": "22919",
+          "confidence": 0.887097,
+          "confidence_pct": 88.71,
+          "consequent": "22917",
+          "invoice_count": 220,
+          "lift": 139.109,
+          "support": 0.005567,
+          "support_pct": 0.557
+        },
+        {
+          "antecedent": "22917",
+          "confidence": 0.873016,
+          "confidence_pct": 87.3,
+          "consequent": "22919",
+          "invoice_count": 220,
+          "lift": 139.109,
+          "support": 0.005567,
+          "support_pct": 0.557
+        },
+        {
+          "antecedent": "22917",
+          "confidence": 0.884921,
+          "confidence_pct": 88.49,
+          "consequent": "22920",
+          "invoice_count": 223,
+          "lift": 138.767,
+          "support": 0.005643,
+          "support_pct": 0.564
+        },
+        {
+          "antecedent": "22920",
+          "confidence": 0.884921,
+          "confidence_pct": 88.49,
+          "consequent": "22917",
+          "invoice_count": 223,
+          "lift": 138.767,
+          "support": 0.005643,
+          "support_pct": 0.564
+        }
+      ]
+    },
+    "product_preferences": {
+      "categories": [
+        {
+          "invoice_count": 30159,
+          "product_category": "kitchen_dining",
+          "product_category_vi": "Nhà bếp & bàn ăn",
+          "revenue_share_pct": 23.37,
+          "revenue_vnd": 138113222400,
+          "units": 2510300
+        },
+        {
+          "invoice_count": 29709,
+          "product_category": "other_giftware",
+          "product_category_vi": "Quà tặng khác",
+          "revenue_share_pct": 16.06,
+          "revenue_vnd": 94946959800,
+          "units": 2012969
+        },
+        {
+          "invoice_count": 27268,
+          "product_category": "home_decor_storage",
+          "product_category_vi": "Trang trí nhà & lưu trữ",
+          "revenue_share_pct": 15.41,
+          "revenue_vnd": 91083865200,
+          "units": 1544208
+        },
+        {
+          "invoice_count": 25366,
+          "product_category": "stationery_party",
+          "product_category_vi": "Văn phòng phẩm & tiệc",
+          "revenue_share_pct": 12.63,
+          "revenue_vnd": 74617689600,
+          "units": 1799196
+        },
+        {
+          "invoice_count": 20653,
+          "product_category": "bags_accessories",
+          "product_category_vi": "Túi xách & phụ kiện",
+          "revenue_share_pct": 12.01,
+          "revenue_vnd": 70966292700,
+          "units": 1339611
+        },
+        {
+          "invoice_count": 21505,
+          "product_category": "lighting_candles",
+          "product_category_vi": "Đèn & nến",
+          "revenue_share_pct": 9.06,
+          "revenue_vnd": 53574375000,
+          "units": 986506
+        },
+        {
+          "invoice_count": 12809,
+          "product_category": "textiles",
+          "product_category_vi": "Hàng dệt & nội thất mềm",
+          "revenue_share_pct": 5.07,
+          "revenue_vnd": 29961142800,
+          "units": 206831
+        },
+        {
+          "invoice_count": 12521,
+          "product_category": "garden_outdoor",
+          "product_category_vi": "Sân vườn & ngoài trời",
+          "revenue_share_pct": 2.8,
+          "revenue_vnd": 16553274300,
+          "units": 230261
+        },
+        {
+          "invoice_count": 11849,
+          "product_category": "toys_kids",
+          "product_category_vi": "Đồ chơi & trẻ em",
+          "revenue_share_pct": 2.31,
+          "revenue_vnd": 13640913300,
+          "units": 239582
+        },
+        {
+          "invoice_count": 7467,
+          "product_category": "bath_beauty",
+          "product_category_vi": "Tắm & làm đẹp",
+          "revenue_share_pct": 0.86,
+          "revenue_vnd": 5104826700,
+          "units": 321206
+        },
+        {
+          "invoice_count": 3464,
+          "product_category": "pet_supplies",
+          "product_category_vi": "Đồ dùng thú cưng",
+          "revenue_share_pct": 0.42,
+          "revenue_vnd": 2466101400,
+          "units": 31271
+        }
+      ],
+      "caveats": [
+        "Revenue rankings can be dominated by wholesale or single-invoice outliers; compare revenue, units and invoice presence.",
+        "Top revenue product(s) 23843 come from a single invoice; inspect invoice count before calling them broad preferences."
+      ],
+      "concentration": {
+        "single_invoice_product_revenue_share_pct": 0.89,
+        "top10_revenue_share_pct": 8.03
+      },
+      "filters": {
+        "category": null,
+        "limit": 10
+      },
+      "scope": {
+        "as_of_date": "2022-12-10",
+        "currency": "VND",
+        "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+        "date_from": "2020-12-01",
+        "date_to": "2022-12-09",
+        "grain": "one row per clean sale line (retail_vn.v_sales_lines)"
+      },
+      "top_by_invoice_count": [
+        {
+          "avg_unit_price_vnd": 82722.28,
+          "description": "WHITE HANGING HEART T-LIGHT HOLDER",
+          "invoice_count": 5464,
+          "invoice_share_pct": 13.83,
+          "product_category": "lighting_candles",
+          "product_category_vi": "Đèn & nến",
+          "revenue_vnd": 7845297900,
+          "stock_code": "85123A",
+          "units": 94839
+        },
+        {
+          "avg_unit_price_vnd": 56394.35,
+          "description": "JUMBO BAG RED RETROSPOT",
+          "invoice_count": 4013,
+          "invoice_share_pct": 10.16,
+          "product_category": "bags_accessories",
+          "product_category_vi": "Túi xách & phụ kiện",
+          "revenue_vnd": 5489990100,
+          "stock_code": "85099B",
+          "units": 97350
+        },
+        {
+          "avg_unit_price_vnd": 374543.84,
+          "description": "REGENCY CAKESTAND 3 TIER",
+          "invoice_count": 3918,
+          "invoice_share_pct": 9.91,
+          "product_category": "other_giftware",
+          "product_category_vi": "Quà tặng khác",
+          "revenue_vnd": 9932528100,
+          "stock_code": "22423",
+          "units": 26519
+        },
+        {
+          "avg_unit_price_vnd": 16385.95,
+          "description": "PACK OF 72 RETROSPOT CAKE CASES",
+          "invoice_count": 3118,
+          "invoice_share_pct": 7.89,
+          "product_category": "kitchen_dining",
+          "product_category_vi": "Nhà bếp & bàn ăn",
+          "revenue_vnd": 1556206500,
+          "stock_code": "21212",
+          "units": 94972
+        },
+        {
+          "avg_unit_price_vnd": 52878.2,
+          "description": "LUNCH BAG RED RETROSPOT",
+          "invoice_count": 3056,
+          "invoice_share_pct": 7.73,
+          "product_category": "bags_accessories",
+          "product_category_vi": "Túi xách & phụ kiện",
+          "revenue_vnd": 2141884200,
+          "stock_code": "20725",
+          "units": 40506
+        },
+        {
+          "avg_unit_price_vnd": 48452.95,
+          "description": "ASSORTED COLOUR BIRD ORNAMENT",
+          "invoice_count": 2807,
+          "invoice_share_pct": 7.1,
+          "product_category": "home_decor_storage",
+          "product_category_vi": "Trang trí nhà & lưu trữ",
+          "revenue_vnd": 3890432400,
+          "stock_code": "84879",
+          "units": 80293
+        },
+        {
+          "avg_unit_price_vnd": 157778.54,
+          "description": "PARTY BUNTING",
+          "invoice_count": 2674,
+          "invoice_share_pct": 6.77,
+          "product_category": "stationery_party",
+          "product_category_vi": "Văn phòng phẩm & tiệc",
+          "revenue_vnd": 4451879400,
+          "stock_code": "47566",
+          "units": 28216
+        },
+        {
+          "avg_unit_price_vnd": 38921.58,
+          "description": "STRAWBERRY CERAMIC TRINKET BOX",
+          "invoice_count": 2435,
+          "invoice_share_pct": 6.16,
+          "product_category": "home_decor_storage",
+          "product_category_vi": "Trang trí nhà & lưu trữ",
+          "revenue_vnd": 1482017100,
+          "stock_code": "21232",
+          "units": 38077
+        },
+        {
+          "avg_unit_price_vnd": 51779.89,
+          "description": "LUNCH BAG SUKI DESIGN",
+          "invoice_count": 2398,
+          "invoice_share_pct": 6.07,
+          "product_category": "bags_accessories",
+          "product_category_vi": "Túi xách & phụ kiện",
+          "revenue_vnd": 1300452000,
+          "stock_code": "22383",
+          "units": 25115
+        },
+        {
+          "avg_unit_price_vnd": 51334.65,
+          "description": "LUNCH BAG BLACK SKULL.",
+          "invoice_count": 2351,
+          "invoice_share_pct": 5.95,
+          "product_category": "bags_accessories",
+          "product_category_vi": "Túi xách & phụ kiện",
+          "revenue_vnd": 1373766600,
+          "stock_code": "20727",
+          "units": 26761
+        }
+      ],
+      "top_by_revenue": [
+        {
+          "avg_unit_price_vnd": 374543.84,
+          "description": "REGENCY CAKESTAND 3 TIER",
+          "invoice_count": 3918,
+          "invoice_share_pct": 9.91,
+          "product_category": "other_giftware",
+          "product_category_vi": "Quà tặng khác",
+          "revenue_vnd": 9932528100,
+          "stock_code": "22423",
+          "units": 26519
+        },
+        {
+          "avg_unit_price_vnd": 82722.28,
+          "description": "WHITE HANGING HEART T-LIGHT HOLDER",
+          "invoice_count": 5464,
+          "invoice_share_pct": 13.83,
+          "product_category": "lighting_candles",
+          "product_category_vi": "Đèn & nến",
+          "revenue_vnd": 7845297900,
+          "stock_code": "85123A",
+          "units": 94839
+        },
+        {
+          "avg_unit_price_vnd": 56394.35,
+          "description": "JUMBO BAG RED RETROSPOT",
+          "invoice_count": 4013,
+          "invoice_share_pct": 10.16,
+          "product_category": "bags_accessories",
+          "product_category_vi": "Túi xách & phụ kiện",
+          "revenue_vnd": 5489990100,
+          "stock_code": "85099B",
+          "units": 97350
+        },
+        {
+          "avg_unit_price_vnd": 62400.0,
+          "description": "PAPER CRAFT , LITTLE BIRDIE",
+          "invoice_count": 1,
+          "invoice_share_pct": 0.0,
+          "product_category": "stationery_party",
+          "product_category_vi": "Văn phòng phẩm & tiệc",
+          "revenue_vnd": 5054088000,
+          "stock_code": "23843",
+          "units": 80995
+        },
+        {
+          "avg_unit_price_vnd": 157778.54,
+          "description": "PARTY BUNTING",
+          "invoice_count": 2674,
+          "invoice_share_pct": 6.77,
+          "product_category": "stationery_party",
+          "product_category_vi": "Văn phòng phẩm & tiệc",
+          "revenue_vnd": 4451879400,
+          "stock_code": "47566",
+          "units": 28216
+        },
+        {
+          "avg_unit_price_vnd": 48452.95,
+          "description": "ASSORTED COLOUR BIRD ORNAMENT",
+          "invoice_count": 2807,
+          "invoice_share_pct": 7.1,
+          "product_category": "home_decor_storage",
+          "product_category_vi": "Trang trí nhà & lưu trữ",
+          "revenue_vnd": 3890432400,
+          "stock_code": "84879",
+          "units": 80293
+        },
+        {
+          "avg_unit_price_vnd": 100681.14,
+          "description": "PAPER CHAIN KIT 50'S CHRISTMAS",
+          "invoice_count": 2018,
+          "invoice_share_pct": 5.11,
+          "product_category": "stationery_party",
+          "product_category_vi": "Văn phòng phẩm & tiệc",
+          "revenue_vnd": 3536525700,
+          "stock_code": "22086",
+          "units": 35126
+        },
+        {
+          "avg_unit_price_vnd": 31410.14,
+          "description": "MEDIUM CERAMIC TOP STORAGE JAR",
+          "invoice_count": 247,
+          "invoice_share_pct": 0.63,
+          "product_category": "kitchen_dining",
+          "product_category_vi": "Nhà bếp & bàn ăn",
+          "revenue_vnd": 2451027600,
+          "stock_code": "23166",
+          "units": 78033
+        },
+        {
+          "avg_unit_price_vnd": 152418.45,
+          "description": "CHILLI LIGHTS",
+          "invoice_count": 1135,
+          "invoice_share_pct": 2.87,
+          "product_category": "lighting_candles",
+          "product_category_vi": "Đèn & nến",
+          "revenue_vnd": 2426196900,
+          "stock_code": "79321",
+          "units": 15918
+        },
+        {
+          "avg_unit_price_vnd": 26955.68,
+          "description": "SMALL POPCORN HOLDER",
+          "invoice_count": 2322,
+          "invoice_share_pct": 5.88,
+          "product_category": "home_decor_storage",
+          "product_category_vi": "Trang trí nhà & lưu trữ",
+          "revenue_vnd": 2386575000,
+          "stock_code": "22197",
+          "units": 88537
+        }
+      ],
+      "top_by_units": [
+        {
+          "avg_unit_price_vnd": 6911.38,
+          "description": "WORLD WAR 2 GLIDERS ASSTD DESIGNS",
+          "invoice_count": 1019,
+          "invoice_share_pct": 2.58,
+          "product_category": "other_giftware",
+          "product_category_vi": "Quà tặng khác",
+          "revenue_vnd": 735225900,
+          "stock_code": "84077",
+          "units": 106379
+        },
+        {
+          "avg_unit_price_vnd": 56394.35,
+          "description": "JUMBO BAG RED RETROSPOT",
+          "invoice_count": 4013,
+          "invoice_share_pct": 10.16,
+          "product_category": "bags_accessories",
+          "product_category_vi": "Túi xách & phụ kiện",
+          "revenue_vnd": 5489990100,
+          "stock_code": "85099B",
+          "units": 97350
+        },
+        {
+          "avg_unit_price_vnd": 16385.95,
+          "description": "PACK OF 72 RETROSPOT CAKE CASES",
+          "invoice_count": 3118,
+          "invoice_share_pct": 7.89,
+          "product_category": "kitchen_dining",
+          "product_category_vi": "Nhà bếp & bàn ăn",
+          "revenue_vnd": 1556206500,
+          "stock_code": "21212",
+          "units": 94972
+        },
+        {
+          "avg_unit_price_vnd": 82722.28,
+          "description": "WHITE HANGING HEART T-LIGHT HOLDER",
+          "invoice_count": 5464,
+          "invoice_share_pct": 13.83,
+          "product_category": "lighting_candles",
+          "product_category_vi": "Đèn & nến",
+          "revenue_vnd": 7845297900,
+          "stock_code": "85123A",
+          "units": 94839
+        },
+        {
+          "avg_unit_price_vnd": 26955.68,
+          "description": "SMALL POPCORN HOLDER",
+          "invoice_count": 2322,
+          "invoice_share_pct": 5.88,
+          "product_category": "home_decor_storage",
+          "product_category_vi": "Trang trí nhà & lưu trữ",
+          "revenue_vnd": 2386575000,
+          "stock_code": "22197",
+          "units": 88537
+        },
+        {
+          "avg_unit_price_vnd": 62400.0,
+          "description": "PAPER CRAFT , LITTLE BIRDIE",
+          "invoice_count": 1,
+          "invoice_share_pct": 0.0,
+          "product_category": "stationery_party",
+          "product_category_vi": "Văn phòng phẩm & tiệc",
+          "revenue_vnd": 5054088000,
+          "stock_code": "23843",
+          "units": 80995
+        },
+        {
+          "avg_unit_price_vnd": 48452.95,
+          "description": "ASSORTED COLOUR BIRD ORNAMENT",
+          "invoice_count": 2807,
+          "invoice_share_pct": 7.1,
+          "product_category": "home_decor_storage",
+          "product_category_vi": "Trang trí nhà & lưu trữ",
+          "revenue_vnd": 3890432400,
+          "stock_code": "84879",
+          "units": 80293
+        },
+        {
+          "avg_unit_price_vnd": 31410.14,
+          "description": "MEDIUM CERAMIC TOP STORAGE JAR",
+          "invoice_count": 247,
+          "invoice_share_pct": 0.63,
+          "product_category": "kitchen_dining",
+          "product_category_vi": "Nhà bếp & bàn ăn",
+          "revenue_vnd": 2451027600,
+          "stock_code": "23166",
+          "units": 78033
+        },
+        {
+          "avg_unit_price_vnd": 6296.51,
+          "description": "BROCADE RING PURSE",
+          "invoice_count": 456,
+          "invoice_share_pct": 1.15,
+          "product_category": "bags_accessories",
+          "product_category_vi": "Túi xách & phụ kiện",
+          "revenue_vnd": 443305800,
+          "stock_code": "17003",
+          "units": 70405
+        },
+        {
+          "avg_unit_price_vnd": 15023.52,
+          "description": "PACK OF 60 PINK PAISLEY CAKE CASES",
+          "invoice_count": 1993,
+          "invoice_share_pct": 5.04,
+          "product_category": "kitchen_dining",
+          "product_category_vi": "Nhà bếp & bàn ăn",
+          "revenue_vnd": 844772400,
+          "stock_code": "21977",
+          "units": 56230
+        }
+      ],
+      "totals": {
+        "invoice_count": 39517,
+        "product_count": 4725,
+        "revenue_vnd": 591028663200,
+        "units": 11221941
+      }
+    },
+    "purchase_trends": {
+      "caveats": [
+        "All values are nominal VND; no inflation adjustment or forecast is included.",
+        "Like-for-like trend compares Jan-Nov 2021 with Jan-Nov 2022 and excludes partial December 2022.",
+        "Last-3-vs-prior-3 months is strongly affected by Q4 seasonality and is labeled as a seasonal diagnostic, not a trend estimate.",
+        "Revenue can rise while order count falls; inspect AOV and invoice change together."
+      ],
+      "complete_month_count": 24,
+      "dec_comparison": {
+        "dec_2020_vnd": 24033119100,
+        "dec_2021_vnd": 23337953100,
+        "revenue_change_pct": -2.89
+      },
+      "last3_vs_prior3": {
+        "label": "seasonal_diagnostic",
+        "last3_months": [
+          "2022-09-01",
+          "2022-10-01",
+          "2022-11-01"
+        ],
+        "last3_revenue_vnd": 107846721300,
+        "prior3_months": [
+          "2022-06-01",
+          "2022-07-01",
+          "2022-08-01"
+        ],
+        "prior3_revenue_vnd": 64608893400,
+        "revenue_change_pct": 66.92
+      },
+      "like_for_like": {
+        "avg_order_value_2021_vnd": 14319441.96,
+        "avg_order_value_2022_vnd": 15300754.9,
+        "avg_order_value_change_pct": 6.85,
+        "direction": "revenue_increasing",
+        "invoice_change_pct": -3.71,
+        "invoices_2021": 18077,
+        "invoices_2022": 17407,
+        "months_compared": 11,
+        "period": "Jan-Nov",
+        "revenue_2021_vnd": 258852552300,
+        "revenue_2022_vnd": 266340240600,
+        "revenue_change_pct": 2.89
+      },
+      "monthly": [
+        {
+          "active_customers": 952,
+          "avg_order_value_vnd": 14416988.06,
+          "invoice_count": 1667,
+          "is_complete_month": true,
+          "mom_revenue_pct": null,
+          "month": 12,
+          "month_start": "2020-12-01",
+          "revenue_vnd": 24033119100,
+          "year": 2020
+        },
+        {
+          "active_customers": 701,
+          "avg_order_value_vnd": 17555313.92,
+          "invoice_count": 1049,
+          "is_complete_month": true,
+          "mom_revenue_pct": -23.37,
+          "month": 1,
+          "month_start": "2021-01-01",
+          "revenue_vnd": 18415524300,
+          "year": 2021
+        },
+        {
+          "active_customers": 771,
+          "avg_order_value_vnd": 13618452.82,
+          "invoice_count": 1189,
+          "is_complete_month": true,
+          "mom_revenue_pct": -12.07,
+          "month": 2,
+          "month_start": "2021-02-01",
+          "revenue_vnd": 16192340400,
+          "year": 2021
+        },
+        {
+          "active_customers": 1051,
+          "avg_order_value_vnd": 13922292.35,
+          "invoice_count": 1647,
+          "is_complete_month": true,
+          "mom_revenue_pct": 41.61,
+          "month": 3,
+          "month_start": "2021-03-01",
+          "revenue_vnd": 22930015500,
+          "year": 2021
+        },
+        {
+          "active_customers": 939,
+          "avg_order_value_vnd": 13567815.05,
+          "invoice_count": 1435,
+          "is_complete_month": true,
+          "mom_revenue_pct": -15.09,
+          "month": 4,
+          "month_start": "2021-04-01",
+          "revenue_vnd": 19469814600,
+          "year": 2021
+        },
+        {
+          "active_customers": 965,
+          "avg_order_value_vnd": 13052130.53,
+          "invoice_count": 1484,
+          "is_complete_month": true,
+          "mom_revenue_pct": -0.52,
+          "month": 5,
+          "month_start": "2021-05-01",
+          "revenue_vnd": 19369361700,
+          "year": 2021
+        },
+        {
+          "active_customers": 1034,
+          "avg_order_value_vnd": 13014566.13,
+          "invoice_count": 1612,
+          "is_complete_month": true,
+          "mom_revenue_pct": 8.31,
+          "month": 6,
+          "month_start": "2021-06-01",
+          "revenue_vnd": 20979480600,
+          "year": 2021
+        },
+        {
+          "active_customers": 924,
+          "avg_order_value_vnd": 12638958.0,
+          "invoice_count": 1507,
+          "is_complete_month": true,
+          "mom_revenue_pct": -9.21,
+          "month": 7,
+          "month_start": "2021-07-01",
+          "revenue_vnd": 19046909700,
+          "year": 2021
+        },
+        {
+          "active_customers": 910,
+          "avg_order_value_vnd": 14466349.22,
+          "invoice_count": 1402,
+          "is_complete_month": true,
+          "mom_revenue_pct": 6.48,
+          "month": 8,
+          "month_start": "2021-08-01",
+          "revenue_vnd": 20281821600,
+          "year": 2021
+        },
+        {
+          "active_customers": 1136,
+          "avg_order_value_vnd": 14620654.11,
+          "invoice_count": 1789,
+          "is_complete_month": true,
+          "mom_revenue_pct": 28.96,
+          "month": 9,
+          "month_start": "2021-09-01",
+          "revenue_vnd": 26156350200,
+          "year": 2021
+        },
+        {
+          "active_customers": 1492,
+          "avg_order_value_vnd": 14679380.61,
+          "invoice_count": 2244,
+          "is_complete_month": true,
+          "mom_revenue_pct": 25.94,
+          "month": 10,
+          "month_start": "2021-10-01",
+          "revenue_vnd": 32940530100,
+          "year": 2021
+        },
+        {
+          "active_customers": 1606,
+          "avg_order_value_vnd": 15840530.93,
+          "invoice_count": 2719,
+          "is_complete_month": true,
+          "mom_revenue_pct": 30.75,
+          "month": 11,
+          "month_start": "2021-11-01",
+          "revenue_vnd": 43070403600,
+          "year": 2021
+        },
+        {
+          "active_customers": 884,
+          "avg_order_value_vnd": 15056743.94,
+          "invoice_count": 1550,
+          "is_complete_month": true,
+          "mom_revenue_pct": -45.81,
+          "month": 12,
+          "month_start": "2021-12-01",
+          "revenue_vnd": 23337953100,
+          "year": 2021
+        },
+        {
+          "active_customers": 739,
+          "avg_order_value_vnd": 18647544.59,
+          "invoice_count": 1081,
+          "is_complete_month": true,
+          "mom_revenue_pct": -13.63,
+          "month": 1,
+          "month_start": "2022-01-01",
+          "revenue_vnd": 20157995700,
+          "year": 2022
+        },
+        {
+          "active_customers": 757,
+          "avg_order_value_vnd": 13967599.27,
+          "invoice_count": 1093,
+          "is_complete_month": true,
+          "mom_revenue_pct": -24.27,
+          "month": 2,
+          "month_start": "2022-02-01",
+          "revenue_vnd": 15266586000,
+          "year": 2022
+        },
+        {
+          "active_customers": 973,
+          "avg_order_value_vnd": 14401200.21,
+          "invoice_count": 1440,
+          "is_complete_month": true,
+          "mom_revenue_pct": 35.84,
+          "month": 3,
+          "month_start": "2022-03-01",
+          "revenue_vnd": 20737728300,
+          "year": 2022
+        },
+        {
+          "active_customers": 853,
+          "avg_order_value_vnd": 12539711.42,
+          "invoice_count": 1235,
+          "is_complete_month": true,
+          "mom_revenue_pct": -25.32,
+          "month": 4,
+          "month_start": "2022-04-01",
+          "revenue_vnd": 15486543600,
+          "year": 2022
+        },
+        {
+          "active_customers": 1054,
+          "avg_order_value_vnd": 13330798.74,
+          "invoice_count": 1668,
+          "is_complete_month": true,
+          "mom_revenue_pct": 43.58,
+          "month": 5,
+          "month_start": "2022-05-01",
+          "revenue_vnd": 22235772300,
+          "year": 2022
+        },
+        {
+          "active_customers": 990,
+          "avg_order_value_vnd": 14532823.67,
+          "invoice_count": 1525,
+          "is_complete_month": true,
+          "mom_revenue_pct": -0.33,
+          "month": 6,
+          "month_start": "2022-06-01",
+          "revenue_vnd": 22162556100,
+          "year": 2022
+        },
+        {
+          "active_customers": 946,
+          "avg_order_value_vnd": 14243066.32,
+          "invoice_count": 1452,
+          "is_complete_month": true,
+          "mom_revenue_pct": -6.69,
+          "month": 7,
+          "month_start": "2022-07-01",
+          "revenue_vnd": 20680932300,
+          "year": 2022
+        },
+        {
+          "active_customers": 933,
+          "avg_order_value_vnd": 16254970.13,
+          "invoice_count": 1339,
+          "is_complete_month": true,
+          "mom_revenue_pct": 5.24,
+          "month": 8,
+          "month_start": "2022-08-01",
+          "revenue_vnd": 21765405000,
+          "year": 2022
+        },
+        {
+          "active_customers": 1259,
+          "avg_order_value_vnd": 17004543.89,
+          "invoice_count": 1818,
+          "is_complete_month": true,
+          "mom_revenue_pct": 42.03,
+          "month": 9,
+          "month_start": "2022-09-01",
+          "revenue_vnd": 30914260800,
+          "year": 2022
+        },
+        {
+          "active_customers": 1361,
+          "avg_order_value_vnd": 16558650.67,
+          "invoice_count": 2005,
+          "is_complete_month": true,
+          "mom_revenue_pct": 7.39,
+          "month": 10,
+          "month_start": "2022-10-01",
+          "revenue_vnd": 33200094600,
+          "year": 2022
+        },
+        {
+          "active_customers": 1660,
+          "avg_order_value_vnd": 15896897.82,
+          "invoice_count": 2751,
+          "is_complete_month": true,
+          "mom_revenue_pct": 31.72,
+          "month": 11,
+          "month_start": "2022-11-01",
+          "revenue_vnd": 43732365900,
+          "year": 2022
+        }
+      ],
+      "parameters": {
+        "include_partial_months": false
+      },
+      "scope": {
+        "as_of_date": "2022-12-10",
+        "currency": "VND",
+        "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+        "date_from": "2020-12-01",
+        "date_to": "2022-12-09",
+        "grain": "one row per clean sale line (retail_vn.v_sales_lines)"
+      },
+      "yoy_months": [
+        {
+          "invoices_2021": 1049,
+          "invoices_2022": 1081,
+          "month": 1,
+          "revenue_2021_vnd": 18415524300,
+          "revenue_2022_vnd": 20157995700,
+          "revenue_change_pct": 9.46
+        },
+        {
+          "invoices_2021": 1189,
+          "invoices_2022": 1093,
+          "month": 2,
+          "revenue_2021_vnd": 16192340400,
+          "revenue_2022_vnd": 15266586000,
+          "revenue_change_pct": -5.72
+        },
+        {
+          "invoices_2021": 1647,
+          "invoices_2022": 1440,
+          "month": 3,
+          "revenue_2021_vnd": 22930015500,
+          "revenue_2022_vnd": 20737728300,
+          "revenue_change_pct": -9.56
+        },
+        {
+          "invoices_2021": 1435,
+          "invoices_2022": 1235,
+          "month": 4,
+          "revenue_2021_vnd": 19469814600,
+          "revenue_2022_vnd": 15486543600,
+          "revenue_change_pct": -20.46
+        },
+        {
+          "invoices_2021": 1484,
+          "invoices_2022": 1668,
+          "month": 5,
+          "revenue_2021_vnd": 19369361700,
+          "revenue_2022_vnd": 22235772300,
+          "revenue_change_pct": 14.8
+        },
+        {
+          "invoices_2021": 1612,
+          "invoices_2022": 1525,
+          "month": 6,
+          "revenue_2021_vnd": 20979480600,
+          "revenue_2022_vnd": 22162556100,
+          "revenue_change_pct": 5.64
+        },
+        {
+          "invoices_2021": 1507,
+          "invoices_2022": 1452,
+          "month": 7,
+          "revenue_2021_vnd": 19046909700,
+          "revenue_2022_vnd": 20680932300,
+          "revenue_change_pct": 8.58
+        },
+        {
+          "invoices_2021": 1402,
+          "invoices_2022": 1339,
+          "month": 8,
+          "revenue_2021_vnd": 20281821600,
+          "revenue_2022_vnd": 21765405000,
+          "revenue_change_pct": 7.31
+        },
+        {
+          "invoices_2021": 1789,
+          "invoices_2022": 1818,
+          "month": 9,
+          "revenue_2021_vnd": 26156350200,
+          "revenue_2022_vnd": 30914260800,
+          "revenue_change_pct": 18.19
+        },
+        {
+          "invoices_2021": 2244,
+          "invoices_2022": 2005,
+          "month": 10,
+          "revenue_2021_vnd": 32940530100,
+          "revenue_2022_vnd": 33200094600,
+          "revenue_change_pct": 0.79
+        },
+        {
+          "invoices_2021": 2719,
+          "invoices_2022": 2751,
+          "month": 11,
+          "revenue_2021_vnd": 43070403600,
+          "revenue_2022_vnd": 43732365900,
+          "revenue_change_pct": 1.54
+        }
+      ]
+    },
+    "seasonal_profile": {
+      "caveats": [
+        "Complete-month rankings exclude the partial month 2022-12; day-of-week and hour profiles use all clean lines.",
+        "Holiday comparisons use calendar-day denominators across 2021-2022.",
+        "Tet/holiday patterns are benchmark artifacts inherited from the source; they are not evidence about real Vietnamese consumer behavior."
+      ],
+      "complete_month_count": 24,
+      "hours": [
+        {
+          "hour": 0,
+          "invoice_count": 0,
+          "revenue_share_pct": 0.0,
+          "revenue_vnd": 0
+        },
+        {
+          "hour": 1,
+          "invoice_count": 0,
+          "revenue_share_pct": 0.0,
+          "revenue_vnd": 0
+        },
+        {
+          "hour": 2,
+          "invoice_count": 0,
+          "revenue_share_pct": 0.0,
+          "revenue_vnd": 0
+        },
+        {
+          "hour": 3,
+          "invoice_count": 0,
+          "revenue_share_pct": 0.0,
+          "revenue_vnd": 0
+        },
+        {
+          "hour": 4,
+          "invoice_count": 0,
+          "revenue_share_pct": 0.0,
+          "revenue_vnd": 0
+        },
+        {
+          "hour": 5,
+          "invoice_count": 0,
+          "revenue_share_pct": 0.0,
+          "revenue_vnd": 0
+        },
+        {
+          "hour": 6,
+          "invoice_count": 1,
+          "revenue_share_pct": 0.0,
+          "revenue_vnd": 127500
+        },
+        {
+          "hour": 7,
+          "invoice_count": 76,
+          "revenue_share_pct": 0.38,
+          "revenue_vnd": 2250887100
+        },
+        {
+          "hour": 8,
+          "invoice_count": 995,
+          "revenue_share_pct": 2.65,
+          "revenue_vnd": 15662500200
+        },
+        {
+          "hour": 9,
+          "invoice_count": 2720,
+          "revenue_share_pct": 8.65,
+          "revenue_vnd": 51146642700
+        },
+        {
+          "hour": 10,
+          "invoice_count": 4564,
+          "revenue_share_pct": 12.75,
+          "revenue_vnd": 75363027300
+        },
+        {
+          "hour": 11,
+          "invoice_count": 4837,
+          "revenue_share_pct": 12.34,
+          "revenue_vnd": 72942211500
+        },
+        {
+          "hour": 12,
+          "invoice_count": 6369,
+          "revenue_share_pct": 14.19,
+          "revenue_vnd": 83882180400
+        },
+        {
+          "hour": 13,
+          "invoice_count": 5638,
+          "revenue_share_pct": 12.64,
+          "revenue_vnd": 74724979200
+        },
+        {
+          "hour": 14,
+          "invoice_count": 4974,
+          "revenue_share_pct": 11.29,
+          "revenue_vnd": 66750095400
+        },
+        {
+          "hour": 15,
+          "invoice_count": 4487,
+          "revenue_share_pct": 11.34,
+          "revenue_vnd": 67043935200
+        },
+        {
+          "hour": 16,
+          "invoice_count": 2628,
+          "revenue_share_pct": 7.42,
+          "revenue_vnd": 43862746800
+        },
+        {
+          "hour": 17,
+          "invoice_count": 1381,
+          "revenue_share_pct": 4.15,
+          "revenue_vnd": 24508668600
+        },
+        {
+          "hour": 18,
+          "invoice_count": 465,
+          "revenue_share_pct": 1.34,
+          "revenue_vnd": 7913699100
+        },
+        {
+          "hour": 19,
+          "invoice_count": 330,
+          "revenue_share_pct": 0.64,
+          "revenue_vnd": 3790796400
+        },
+        {
+          "hour": 20,
+          "invoice_count": 53,
+          "revenue_share_pct": 0.2,
+          "revenue_vnd": 1186165800
+        },
+        {
+          "hour": 21,
+          "invoice_count": 0,
+          "revenue_share_pct": 0.0,
+          "revenue_vnd": 0
+        },
+        {
+          "hour": 22,
+          "invoice_count": 0,
+          "revenue_share_pct": 0.0,
+          "revenue_vnd": 0
+        },
+        {
+          "hour": 23,
+          "invoice_count": 0,
+          "revenue_share_pct": 0.0,
+          "revenue_vnd": 0
+        }
+      ],
+      "months": [
+        {
+          "active_customers": 952,
+          "avg_order_value_vnd": 14416988.06,
+          "invoice_count": 1667,
+          "is_complete_month": true,
+          "month": 12,
+          "month_start": "2020-12-01",
+          "revenue_vnd": 24033119100,
+          "year": 2020
+        },
+        {
+          "active_customers": 701,
+          "avg_order_value_vnd": 17555313.92,
+          "invoice_count": 1049,
+          "is_complete_month": true,
+          "month": 1,
+          "month_start": "2021-01-01",
+          "revenue_vnd": 18415524300,
+          "year": 2021
+        },
+        {
+          "active_customers": 771,
+          "avg_order_value_vnd": 13618452.82,
+          "invoice_count": 1189,
+          "is_complete_month": true,
+          "month": 2,
+          "month_start": "2021-02-01",
+          "revenue_vnd": 16192340400,
+          "year": 2021
+        },
+        {
+          "active_customers": 1051,
+          "avg_order_value_vnd": 13922292.35,
+          "invoice_count": 1647,
+          "is_complete_month": true,
+          "month": 3,
+          "month_start": "2021-03-01",
+          "revenue_vnd": 22930015500,
+          "year": 2021
+        },
+        {
+          "active_customers": 939,
+          "avg_order_value_vnd": 13567815.05,
+          "invoice_count": 1435,
+          "is_complete_month": true,
+          "month": 4,
+          "month_start": "2021-04-01",
+          "revenue_vnd": 19469814600,
+          "year": 2021
+        },
+        {
+          "active_customers": 965,
+          "avg_order_value_vnd": 13052130.53,
+          "invoice_count": 1484,
+          "is_complete_month": true,
+          "month": 5,
+          "month_start": "2021-05-01",
+          "revenue_vnd": 19369361700,
+          "year": 2021
+        },
+        {
+          "active_customers": 1034,
+          "avg_order_value_vnd": 13014566.13,
+          "invoice_count": 1612,
+          "is_complete_month": true,
+          "month": 6,
+          "month_start": "2021-06-01",
+          "revenue_vnd": 20979480600,
+          "year": 2021
+        },
+        {
+          "active_customers": 924,
+          "avg_order_value_vnd": 12638958.0,
+          "invoice_count": 1507,
+          "is_complete_month": true,
+          "month": 7,
+          "month_start": "2021-07-01",
+          "revenue_vnd": 19046909700,
+          "year": 2021
+        },
+        {
+          "active_customers": 910,
+          "avg_order_value_vnd": 14466349.22,
+          "invoice_count": 1402,
+          "is_complete_month": true,
+          "month": 8,
+          "month_start": "2021-08-01",
+          "revenue_vnd": 20281821600,
+          "year": 2021
+        },
+        {
+          "active_customers": 1136,
+          "avg_order_value_vnd": 14620654.11,
+          "invoice_count": 1789,
+          "is_complete_month": true,
+          "month": 9,
+          "month_start": "2021-09-01",
+          "revenue_vnd": 26156350200,
+          "year": 2021
+        },
+        {
+          "active_customers": 1492,
+          "avg_order_value_vnd": 14679380.61,
+          "invoice_count": 2244,
+          "is_complete_month": true,
+          "month": 10,
+          "month_start": "2021-10-01",
+          "revenue_vnd": 32940530100,
+          "year": 2021
+        },
+        {
+          "active_customers": 1606,
+          "avg_order_value_vnd": 15840530.93,
+          "invoice_count": 2719,
+          "is_complete_month": true,
+          "month": 11,
+          "month_start": "2021-11-01",
+          "revenue_vnd": 43070403600,
+          "year": 2021
+        },
+        {
+          "active_customers": 884,
+          "avg_order_value_vnd": 15056743.94,
+          "invoice_count": 1550,
+          "is_complete_month": true,
+          "month": 12,
+          "month_start": "2021-12-01",
+          "revenue_vnd": 23337953100,
+          "year": 2021
+        },
+        {
+          "active_customers": 739,
+          "avg_order_value_vnd": 18647544.59,
+          "invoice_count": 1081,
+          "is_complete_month": true,
+          "month": 1,
+          "month_start": "2022-01-01",
+          "revenue_vnd": 20157995700,
+          "year": 2022
+        },
+        {
+          "active_customers": 757,
+          "avg_order_value_vnd": 13967599.27,
+          "invoice_count": 1093,
+          "is_complete_month": true,
+          "month": 2,
+          "month_start": "2022-02-01",
+          "revenue_vnd": 15266586000,
+          "year": 2022
+        },
+        {
+          "active_customers": 973,
+          "avg_order_value_vnd": 14401200.21,
+          "invoice_count": 1440,
+          "is_complete_month": true,
+          "month": 3,
+          "month_start": "2022-03-01",
+          "revenue_vnd": 20737728300,
+          "year": 2022
+        },
+        {
+          "active_customers": 853,
+          "avg_order_value_vnd": 12539711.42,
+          "invoice_count": 1235,
+          "is_complete_month": true,
+          "month": 4,
+          "month_start": "2022-04-01",
+          "revenue_vnd": 15486543600,
+          "year": 2022
+        },
+        {
+          "active_customers": 1054,
+          "avg_order_value_vnd": 13330798.74,
+          "invoice_count": 1668,
+          "is_complete_month": true,
+          "month": 5,
+          "month_start": "2022-05-01",
+          "revenue_vnd": 22235772300,
+          "year": 2022
+        },
+        {
+          "active_customers": 990,
+          "avg_order_value_vnd": 14532823.67,
+          "invoice_count": 1525,
+          "is_complete_month": true,
+          "month": 6,
+          "month_start": "2022-06-01",
+          "revenue_vnd": 22162556100,
+          "year": 2022
+        },
+        {
+          "active_customers": 946,
+          "avg_order_value_vnd": 14243066.32,
+          "invoice_count": 1452,
+          "is_complete_month": true,
+          "month": 7,
+          "month_start": "2022-07-01",
+          "revenue_vnd": 20680932300,
+          "year": 2022
+        },
+        {
+          "active_customers": 933,
+          "avg_order_value_vnd": 16254970.13,
+          "invoice_count": 1339,
+          "is_complete_month": true,
+          "month": 8,
+          "month_start": "2022-08-01",
+          "revenue_vnd": 21765405000,
+          "year": 2022
+        },
+        {
+          "active_customers": 1259,
+          "avg_order_value_vnd": 17004543.89,
+          "invoice_count": 1818,
+          "is_complete_month": true,
+          "month": 9,
+          "month_start": "2022-09-01",
+          "revenue_vnd": 30914260800,
+          "year": 2022
+        },
+        {
+          "active_customers": 1361,
+          "avg_order_value_vnd": 16558650.67,
+          "invoice_count": 2005,
+          "is_complete_month": true,
+          "month": 10,
+          "month_start": "2022-10-01",
+          "revenue_vnd": 33200094600,
+          "year": 2022
+        },
+        {
+          "active_customers": 1660,
+          "avg_order_value_vnd": 15896897.82,
+          "invoice_count": 2751,
+          "is_complete_month": true,
+          "month": 11,
+          "month_start": "2022-11-01",
+          "revenue_vnd": 43732365900,
+          "year": 2022
+        }
+      ],
+      "parameters": {
+        "include_holiday_comparison": true,
+        "include_partial_months": false
+      },
+      "peak_hour": {
+        "hour": 12,
+        "invoice_count": 6369,
+        "revenue_share_pct": 14.19,
+        "revenue_vnd": 83882180400
+      },
+      "peak_month": {
+        "active_customers": 1660,
+        "avg_order_value_vnd": 15896897.82,
+        "invoice_count": 2751,
+        "is_complete_month": true,
+        "is_peak": true,
+        "month": 11,
+        "month_start": "2022-11-01",
+        "revenue_vnd": 43732365900,
+        "year": 2022
+      },
+      "peak_weekday": {
+        "day_name": "Thursday",
+        "day_of_week": 4,
+        "invoice_count": 8167,
+        "revenue_share_pct": 20.41,
+        "revenue_vnd": 120601607100
+      },
+      "public_holiday_comparison": {
+        "holiday": {
+          "calendar_days": 18,
+          "invoice_count": 686,
+          "invoices_per_day": 38.1,
+          "invoices_per_day_ratio": 0.707,
+          "label": "Public holiday",
+          "revenue_per_day_ratio": 0.586,
+          "revenue_per_day_vnd": 473979450.0,
+          "revenue_vnd": 8531630100
+        },
+        "non_holiday": {
+          "calendar_days": 690,
+          "invoice_count": 37164,
+          "invoices_per_day": 53.9,
+          "label": "Non-holiday",
+          "revenue_per_day_vnd": 809367991.3,
+          "revenue_vnd": 558463914000
+        }
+      },
+      "quarters": [
+        {
+          "invoice_count": 1667,
+          "partial_period": true,
+          "quarter": 4,
+          "revenue_vnd": 24033119100,
+          "year": 2020
+        },
+        {
+          "invoice_count": 3885,
+          "partial_period": false,
+          "quarter": 1,
+          "revenue_vnd": 57537880200,
+          "year": 2021
+        },
+        {
+          "invoice_count": 4531,
+          "partial_period": false,
+          "quarter": 2,
+          "revenue_vnd": 59818656900,
+          "year": 2021
+        },
+        {
+          "invoice_count": 4698,
+          "partial_period": false,
+          "quarter": 3,
+          "revenue_vnd": 65485081500,
+          "year": 2021
+        },
+        {
+          "invoice_count": 6513,
+          "partial_period": false,
+          "quarter": 4,
+          "revenue_vnd": 99348886800,
+          "year": 2021
+        },
+        {
+          "invoice_count": 3614,
+          "partial_period": false,
+          "quarter": 1,
+          "revenue_vnd": 56162310000,
+          "year": 2022
+        },
+        {
+          "invoice_count": 4428,
+          "partial_period": false,
+          "quarter": 2,
+          "revenue_vnd": 59884872000,
+          "year": 2022
+        },
+        {
+          "invoice_count": 4609,
+          "partial_period": false,
+          "quarter": 3,
+          "revenue_vnd": 73360598100,
+          "year": 2022
+        },
+        {
+          "invoice_count": 5572,
+          "partial_period": true,
+          "quarter": 4,
+          "revenue_vnd": 95397258600,
+          "year": 2022
+        }
+      ],
+      "ranked_complete_months": [
+        {
+          "avg_order_value_vnd": 15896897.82,
+          "invoice_count": 2751,
+          "is_peak": true,
+          "month": 11,
+          "month_start": "2022-11-01",
+          "revenue_vnd": 43732365900,
+          "year": 2022
+        },
+        {
+          "avg_order_value_vnd": 15840530.93,
+          "invoice_count": 2719,
+          "is_peak": false,
+          "month": 11,
+          "month_start": "2021-11-01",
+          "revenue_vnd": 43070403600,
+          "year": 2021
+        },
+        {
+          "avg_order_value_vnd": 16558650.67,
+          "invoice_count": 2005,
+          "is_peak": false,
+          "month": 10,
+          "month_start": "2022-10-01",
+          "revenue_vnd": 33200094600,
+          "year": 2022
+        },
+        {
+          "avg_order_value_vnd": 14679380.61,
+          "invoice_count": 2244,
+          "is_peak": false,
+          "month": 10,
+          "month_start": "2021-10-01",
+          "revenue_vnd": 32940530100,
+          "year": 2021
+        },
+        {
+          "avg_order_value_vnd": 17004543.89,
+          "invoice_count": 1818,
+          "is_peak": false,
+          "month": 9,
+          "month_start": "2022-09-01",
+          "revenue_vnd": 30914260800,
+          "year": 2022
+        },
+        {
+          "avg_order_value_vnd": 14620654.11,
+          "invoice_count": 1789,
+          "is_peak": false,
+          "month": 9,
+          "month_start": "2021-09-01",
+          "revenue_vnd": 26156350200,
+          "year": 2021
+        },
+        {
+          "avg_order_value_vnd": 14416988.06,
+          "invoice_count": 1667,
+          "is_peak": false,
+          "month": 12,
+          "month_start": "2020-12-01",
+          "revenue_vnd": 24033119100,
+          "year": 2020
+        },
+        {
+          "avg_order_value_vnd": 15056743.94,
+          "invoice_count": 1550,
+          "is_peak": false,
+          "month": 12,
+          "month_start": "2021-12-01",
+          "revenue_vnd": 23337953100,
+          "year": 2021
+        },
+        {
+          "avg_order_value_vnd": 13922292.35,
+          "invoice_count": 1647,
+          "is_peak": false,
+          "month": 3,
+          "month_start": "2021-03-01",
+          "revenue_vnd": 22930015500,
+          "year": 2021
+        },
+        {
+          "avg_order_value_vnd": 13330798.74,
+          "invoice_count": 1668,
+          "is_peak": false,
+          "month": 5,
+          "month_start": "2022-05-01",
+          "revenue_vnd": 22235772300,
+          "year": 2022
+        },
+        {
+          "avg_order_value_vnd": 14532823.67,
+          "invoice_count": 1525,
+          "is_peak": false,
+          "month": 6,
+          "month_start": "2022-06-01",
+          "revenue_vnd": 22162556100,
+          "year": 2022
+        },
+        {
+          "avg_order_value_vnd": 16254970.13,
+          "invoice_count": 1339,
+          "is_peak": false,
+          "month": 8,
+          "month_start": "2022-08-01",
+          "revenue_vnd": 21765405000,
+          "year": 2022
+        },
+        {
+          "avg_order_value_vnd": 13014566.13,
+          "invoice_count": 1612,
+          "is_peak": false,
+          "month": 6,
+          "month_start": "2021-06-01",
+          "revenue_vnd": 20979480600,
+          "year": 2021
+        },
+        {
+          "avg_order_value_vnd": 14401200.21,
+          "invoice_count": 1440,
+          "is_peak": false,
+          "month": 3,
+          "month_start": "2022-03-01",
+          "revenue_vnd": 20737728300,
+          "year": 2022
+        },
+        {
+          "avg_order_value_vnd": 14243066.32,
+          "invoice_count": 1452,
+          "is_peak": false,
+          "month": 7,
+          "month_start": "2022-07-01",
+          "revenue_vnd": 20680932300,
+          "year": 2022
+        },
+        {
+          "avg_order_value_vnd": 14466349.22,
+          "invoice_count": 1402,
+          "is_peak": false,
+          "month": 8,
+          "month_start": "2021-08-01",
+          "revenue_vnd": 20281821600,
+          "year": 2021
+        },
+        {
+          "avg_order_value_vnd": 18647544.59,
+          "invoice_count": 1081,
+          "is_peak": false,
+          "month": 1,
+          "month_start": "2022-01-01",
+          "revenue_vnd": 20157995700,
+          "year": 2022
+        },
+        {
+          "avg_order_value_vnd": 13567815.05,
+          "invoice_count": 1435,
+          "is_peak": false,
+          "month": 4,
+          "month_start": "2021-04-01",
+          "revenue_vnd": 19469814600,
+          "year": 2021
+        },
+        {
+          "avg_order_value_vnd": 13052130.53,
+          "invoice_count": 1484,
+          "is_peak": false,
+          "month": 5,
+          "month_start": "2021-05-01",
+          "revenue_vnd": 19369361700,
+          "year": 2021
+        },
+        {
+          "avg_order_value_vnd": 12638958.0,
+          "invoice_count": 1507,
+          "is_peak": false,
+          "month": 7,
+          "month_start": "2021-07-01",
+          "revenue_vnd": 19046909700,
+          "year": 2021
+        },
+        {
+          "avg_order_value_vnd": 17555313.92,
+          "invoice_count": 1049,
+          "is_peak": false,
+          "month": 1,
+          "month_start": "2021-01-01",
+          "revenue_vnd": 18415524300,
+          "year": 2021
+        },
+        {
+          "avg_order_value_vnd": 13618452.82,
+          "invoice_count": 1189,
+          "is_peak": false,
+          "month": 2,
+          "month_start": "2021-02-01",
+          "revenue_vnd": 16192340400,
+          "year": 2021
+        },
+        {
+          "avg_order_value_vnd": 12539711.42,
+          "invoice_count": 1235,
+          "is_peak": false,
+          "month": 4,
+          "month_start": "2022-04-01",
+          "revenue_vnd": 15486543600,
+          "year": 2022
+        },
+        {
+          "avg_order_value_vnd": 13967599.27,
+          "invoice_count": 1093,
+          "is_peak": false,
+          "month": 2,
+          "month_start": "2022-02-01",
+          "revenue_vnd": 15266586000,
+          "year": 2022
+        }
+      ],
+      "scope": {
+        "as_of_date": "2022-12-10",
+        "currency": "VND",
+        "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+        "date_from": "2020-12-01",
+        "date_to": "2022-12-09",
+        "grain": "one row per clean sale line (retail_vn.v_sales_lines)"
+      },
+      "tet_comparison": {
+        "outside": {
+          "calendar_days": 678,
+          "invoice_count": 36611,
+          "invoices_per_day": 54.0,
+          "label": "Outside Tet window",
+          "revenue_per_day_vnd": 811971122.12,
+          "revenue_vnd": 550516420800
+        },
+        "window": {
+          "calendar_days": 30,
+          "invoice_count": 1239,
+          "invoices_per_day": 41.3,
+          "invoices_per_day_ratio": 0.765,
+          "label": "Tet window",
+          "revenue_per_day_ratio": 0.677,
+          "revenue_per_day_vnd": 549304110.0,
+          "revenue_vnd": 16479123300
+        }
+      },
+      "trough_complete_month": {
+        "active_customers": 757,
+        "avg_order_value_vnd": 13967599.27,
+        "invoice_count": 1093,
+        "is_complete_month": true,
+        "is_peak": false,
+        "month": 2,
+        "month_start": "2022-02-01",
+        "revenue_vnd": 15266586000,
+        "year": 2022
+      },
+      "trough_weekday": {
+        "day_name": "Saturday",
+        "day_of_week": 6,
+        "invoice_count": 30,
+        "revenue_share_pct": 0.05,
+        "revenue_vnd": 294091500
+      },
+      "weekdays": [
+        {
+          "day_name": "Monday",
+          "day_of_week": 1,
+          "invoice_count": 6245,
+          "revenue_share_pct": 17.38,
+          "revenue_vnd": 102736338300
+        },
+        {
+          "day_name": "Tuesday",
+          "day_of_week": 2,
+          "invoice_count": 7147,
+          "revenue_share_pct": 19.74,
+          "revenue_vnd": 116648340300
+        },
+        {
+          "day_name": "Wednesday",
+          "day_of_week": 3,
+          "invoice_count": 7115,
+          "revenue_share_pct": 17.18,
+          "revenue_vnd": 101529168300
+        },
+        {
+          "day_name": "Thursday",
+          "day_of_week": 4,
+          "invoice_count": 8167,
+          "revenue_share_pct": 20.41,
+          "revenue_vnd": 120601607100
+        },
+        {
+          "day_name": "Friday",
+          "day_of_week": 5,
+          "invoice_count": 5989,
+          "revenue_share_pct": 16.1,
+          "revenue_vnd": 95181252600
+        },
+        {
+          "day_name": "Saturday",
+          "day_of_week": 6,
+          "invoice_count": 30,
+          "revenue_share_pct": 0.05,
+          "revenue_vnd": 294091500
+        },
+        {
+          "day_name": "Sunday",
+          "day_of_week": 7,
+          "invoice_count": 4824,
+          "revenue_share_pct": 9.14,
+          "revenue_vnd": 54037865100
+        }
+      ]
+    }
+  }
+}
