@@ -1,7 +1,7 @@
 # 11 — Implementation Status (v2)
 
 Status date: 2026-12-27  
-Scope: **v2 design approved; Phase 0 spikes complete; Phase 1 contracts/guardrails foundation implemented; v2 multi-agent runtime not implemented yet.**
+Scope: **v2 design approved; Phase 0 spikes + Phase 1 contracts/guardrails + Phase 2 gateway/tracer/checkpointer foundations implemented; v2 multi-agent graph/service runtime not wired yet.**
 
 Current runtime: v1 MVP as documented in
 [`../agent-v1/09-implementation-status.md`](../agent-v1/09-implementation-status.md).
@@ -52,11 +52,11 @@ All docs written:
 - `10-delivery-plan.md`
 - `11-implementation-status.md`
 
-Phase 1 contracts and guardrail foundation now exist (see section 5). v2 runtime
-wiring (LiteLLM gateway, LangGraph graph, service/worker integration), migrations,
-and config changes are not applied yet. Reproducible Phase 0 spike scripts are
-under `scripts/phase0/`; no dependency was added to `backend/requirements.txt`
-yet.
+Phase 1 contracts/guardrails and Phase 2 gateway/tracer/checkpointer foundations
+now exist (see sections 5–6). v2 graph/service wiring, migrations, and config
+changes are not applied yet. Reproducible Phase 0 spike scripts are under
+`scripts/phase0/`; v2 dependencies are now pinned in `backend/requirements.txt`
+and installed in `backend/.venv`.
 
 ## 2. Current gap: v1 vs v2 target
 
@@ -283,19 +283,91 @@ changing the running v1 harness/service or adding dependencies.
 - Guardrail engine is not yet wired into `AnalyticsHarness`/service (Phase 3).
 - `validate_report_v2`/insight contracts are foundation only; v1 runtime still
   uses `validate_report` and `finalize_report`.
-- LiteLLM gateway, Langfuse tracer, checkpointer, LangGraph graph, migration
-  `0003_agent_v2`, API/UI deltas, and evaluation suite remain Phases 2–5.
+- Phase 2 gateway/tracer/checkpointer are standalone modules; LangGraph graph,
+  service/worker wiring, migration `0003_agent_v2`, API/UI deltas, and evaluation
+  suite remain Phases 3–5.
 
-## 6. Suggested next steps
+## 6. Phase 2 status (completed 2026-12-27)
 
-1. Write/execute Phase 2 task briefs from
-   `docs/superpowers/plans/2026-12-27-agent-v2-phase1-6.md`.
-2. Implement Phase 2 gateway/tracer/checkpointer; pin Phase 0 dependencies in
-   `backend/requirements.txt` there (not yet applied).
-3. Implement Phase 3 graph + guardrail wiring, then Phases 4–5; do not switch
-   default orchestrator until v2 evaluation gates and rollback check pass.
+Phase 2 implemented the model gateway, Langfuse tracer/redaction, and LangGraph
+checkpointer adapter. They are tested in isolation; v1 runtime is not yet wired
+to them.
 
-## 7. Known open items
+### 6.1 Files added/changed
+
+- `backend/requirements.txt`: pinned v2 stack
+  - `langgraph==1.3.6`
+  - `langgraph-checkpoint-postgres==3.3.0`
+  - `langchain-core==1.9.7`
+  - `litellm==1.115.1`
+  - `langfuse==5.3.0`
+  - bumped `pydantic==2.14.4`, `pydantic-settings==2.16.4` (required by
+    `litellm==1.115.1`: `pydantic>=2.11.0`, `pydantic-settings>=2.14.1`);
+    existing backend suite remains green. No other pins changed.
+- `backend/app/analytics_agent/gateway/`:
+  - `base.py`: `AgentModelConfig`, `ModelRequest`, `ModelResponse`,
+    `TokenUsage`, `GatewayToolCall`, `ModelGateway` protocol, `GatewayError`.
+  - `pricing.py`: `PRICE_TABLE_VERSION`, `compute_cost(...)`.
+  - `litellm_gateway.py`: `LiteLLMGateway` (OpenAI-compatible mapping
+    `openai/<model>` + `api_base`; tool calls; strict JSON-schema structured
+    output; usage/cached/reasoning token extraction; app price-table cost;
+    reasoning stripped; retries for 429/5xx/timeout only with `num_retries=0`;
+    no fallback kwargs; output truncation/malformed schema/missing config error
+    codes).
+- `backend/app/analytics_agent/observability/`:
+  - `redaction.py`: `redact_text`, `sanitize_payload` with content modes
+    `metadata`, `redacted` (default), `full`; secret/DSN redaction; reasoning
+    keys stripped; bounded/truncated payloads.
+  - `langfuse_tracer.py`: `TraceContext`, `SpanHandle`, `Tracer`,
+    `NoopTracer`, `LangfuseTracer` with `start_run/start_span/end_span/
+    finish_run/record_generation/record_tool/record_guardrail/record_score/
+    flush/graph_callbacks`; lazy client; `LANGFUSE_BASE_URL`→`host` mapping;
+    sampling; fail-open init/trace/export and bounded daemon-thread flush.
+- `backend/app/analytics_agent/graph/checkpointer.py`:
+  - `CheckpointerError`/`CHECKPOINTER_ERROR`, `ensure_agent_runtime_schema`
+    (`agent_runtime` schema, validated identifier), `build_checkpointer`
+    (`PostgresSaver`/`InMemorySaver`), `prune_checkpoints` (age-based thread
+    cleanup across checkpoints/writes/blobs, returns thread count). DSNs/passwords
+    are never included in error messages.
+- Tests:
+  - `tests/agent/test_litellm_gateway.py`
+  - `tests/agent/test_langfuse_tracer.py`
+  - `tests/agent/test_checkpointer.py` (includes live Postgres schema
+    create/checkpoint persistence/retention/drop test)
+  - `tests/agent/fakes/fake_gateway.py` (`FakeGateway` scriptable test double).
+
+### 6.2 Verification
+
+- `cd backend && .venv/bin/python -m pytest -q` → **122 passed** in 19.55 s.
+- Gateway tests cover mapping/tools/structured output/usage/cost/retries/
+  no-fallback/truncation/missing config.
+- Tracer tests cover disabled/noop, spans/generations/tools/guardrails/scores,
+  metadata-mode no content, redacted/full stripping, fail-open init/export,
+  bounded flush, sampling 0/1.
+- Checkpointer tests cover in-memory saver, sanitized errors, real Postgres
+  schema setup/persistence/retention cleanup.
+
+### 6.3 Not yet wired
+
+- `AgentModelConfig`/`LiteLLMGateway` are not yet called by `AnalyticsHarness`
+  or graph nodes.
+- `LangfuseTracer` is not yet constructed from app settings/worker; `Settings`
+  lacks v2 tracer/checkpointer config fields.
+- `build_checkpointer` expects a settings object with `agent_checkpointer`;
+  production config wiring lands in Phase 3/4.
+- No graph nodes, migration `0003_agent_v2`, API/UI deltas, or evaluation suite
+  yet; those remain Phases 3–5.
+
+## 7. Suggested next steps
+
+1. Execute Phase 3 tasks from
+   `docs/superpowers/plans/2026-12-27-agent-v2-phase1-6.md`: graph state/routing/node
+   wrapper, four-agent nodes, graph builder + fake-gateway tests.
+2. Wire guardrails, gateway, tracer, and checkpointer into graph wrapper/service;
+   keep `legacy_loop` rollback until Phase 5 gates pass.
+3. Then Phases 4–5: migration/API/UI, golden eval, cutover.
+
+## 8. Known open items
 
 - Full v1 golden evaluation suite is still not implemented; v2 depends on
   completing it as part of Phase 5.
