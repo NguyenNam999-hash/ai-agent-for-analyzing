@@ -135,6 +135,20 @@ def guard_quality(ctx: GuardrailContext, payload: Any) -> GuardrailDecision:
                 )
             ],
         )
+    if review.verdict in ("revise", "block") and not any(
+        issue.severity in ("major", "critical") for issue in review.issues
+    ):
+        return repair_decision(
+            "QUALITY_REVIEW_INVALID",
+            f"{review.verdict} verdict requires at least one major or critical issue.",
+            [
+                GuardrailViolation(
+                    path="quality.issues",
+                    code="QUALITY_REVIEW_INVALID",
+                    message="Reserve revise/block for major or critical issues; use pass for minor polish.",
+                )
+            ],
+        )
     return allow_decision(metadata={"verdict": review.verdict, "score": review.score})
 
 

@@ -318,7 +318,14 @@ def test_v2_default_limits_and_prompt_guidance_align_with_docs():
     assert settings.agent_run_timeout_seconds == 300
     assert settings.agent_max_steps == 32
     assert settings.agent_max_repairs == 3
-    assert settings.agent_prompt_version == "prompt-v2.2"
+    assert settings.agent_prompt_version == "prompt-v2.3"
+    configs = analytics_service.make_agent_model_configs(settings, "run-test")
+    assert {agent: cfg.max_output_tokens for agent, cfg in configs.items()} == {
+        "data_analyst": 16_384,
+        "insight_generator": 8_192,
+        "report_generator": 32_768,
+        "quality_checker": 8_192,
+    }
 
     insight_prompt = V2_AGENT_PROMPTS["insight_generator"].lower()
     assert "scalar" in insight_prompt

@@ -205,6 +205,36 @@ def make_graph_limits(settings: Settings) -> dict[str, Any]:
 
 
 def make_agent_model_configs(settings: Settings, run_id: str) -> dict[str, AgentModelConfig]:
+    max_outputs = {
+        "data_analyst": int(
+            getattr(
+                settings,
+                "agent_max_output_tokens_data_analyst",
+                settings.agent_max_output_tokens_per_call,
+            )
+        ),
+        "insight_generator": int(
+            getattr(
+                settings,
+                "agent_max_output_tokens_insight",
+                settings.agent_max_output_tokens_per_call,
+            )
+        ),
+        "report_generator": int(
+            getattr(
+                settings,
+                "agent_max_output_tokens_report",
+                settings.agent_max_output_tokens_per_call,
+            )
+        ),
+        "quality_checker": int(
+            getattr(
+                settings,
+                "agent_max_output_tokens_quality",
+                settings.agent_max_output_tokens_per_call,
+            )
+        ),
+    }
     configs: dict[str, AgentModelConfig] = {}
     for agent in V2_AGENT_ORDER:
         configs[agent] = AgentModelConfig(
@@ -214,7 +244,7 @@ def make_agent_model_configs(settings: Settings, run_id: str) -> dict[str, Agent
             variant=settings.agent_model_variant,
             base_url=settings.llm_base_url,
             api_key=settings.llm_api_key or "",
-            max_output_tokens=settings.agent_max_output_tokens_per_call,
+            max_output_tokens=max_outputs[agent],
             timeout_seconds=settings.agent_model_timeout_seconds,
             max_retries=settings.agent_model_max_retries,
             session_id=run_id,
@@ -614,6 +644,7 @@ def _run_v2_job(
             model_configs=make_agent_model_configs(settings, run_id),
             secret_values=_secret_values(settings),
             evidence_sink=lambda record: _persist_evidence(run_id, record),
+            max_run_sql_calls=int(getattr(settings, "agent_max_run_sql_calls", 4)),
         )
         versions = {
             "graph_version": getattr(settings, "agent_graph_version", "graph-v2"),

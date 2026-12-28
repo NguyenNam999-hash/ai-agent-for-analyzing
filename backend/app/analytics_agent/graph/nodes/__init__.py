@@ -26,6 +26,7 @@ DEFAULT_BUDGET: dict[str, Any] = {
     "started_at": None,
     "agent_turn_counts": {},
     "repair_count": 0,
+    "schema_retry_count": 0,
     "followup_count": 0,
     "policy_violations": 0,
 }
@@ -43,6 +44,7 @@ class NodeDeps:
     evidence_by_id: dict[str, dict[str, Any]] = field(default_factory=dict)
     secret_values: tuple[str, ...] = ()
     evidence_sink: Callable[[dict[str, Any]], None] | None = None
+    max_run_sql_calls: int = 4
 
     def config_for(self, agent: str) -> AgentModelConfig:
         configured = self.model_configs.get(agent)

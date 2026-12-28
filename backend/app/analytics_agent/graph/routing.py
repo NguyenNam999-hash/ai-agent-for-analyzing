@@ -143,7 +143,7 @@ def route_after_quality(state: Any, *, limits: Mapping[str, Any] | None = None) 
     if verdict == "pass":
         return "deterministic_validator"
     if verdict in ("revise", "block"):
-        if _repair_count(state) >= _limit_int(limits, "max_repairs", MAX_REPAIRS):
+        if _repair_count(state) > _limit_int(limits, "max_repairs", MAX_REPAIRS):
             return "fail"
         return quality_repair_route(review)
     return "fail"
@@ -165,7 +165,7 @@ def route_after_validator(state: Any, *, limits: Mapping[str, Any] | None = None
     if approved and field(state, "draft_report", None):
         return "renderer"
     violations = field(state, "validation_violations", []) or []
-    if _repair_count(state) >= _limit_int(limits, "max_repairs", MAX_REPAIRS):
+    if _repair_count(state) > _limit_int(limits, "max_repairs", MAX_REPAIRS):
         return "fail"
     if violations:
         return repair_route_for_violations(violations)

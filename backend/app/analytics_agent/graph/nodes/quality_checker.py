@@ -59,7 +59,7 @@ def make_quality_checker_node(deps: NodeDeps):
             )
             parsed = parse_structured(response)
             if parsed is None:
-                budget["repair_count"] = int(budget.get("repair_count", 0) or 0) + 1
+                budget["schema_retry_count"] = int(budget.get("schema_retry_count", 0) or 0) + 1
                 messages.append({"role": "assistant", "content": response.content or ""})
                 messages.append(
                     {
@@ -95,7 +95,7 @@ def make_quality_checker_node(deps: NodeDeps):
                     decision.message or "Quality review blocked by guardrails.",
                 )
             last_decision = decision
-            budget["repair_count"] = int(budget.get("repair_count", 0) or 0) + 1
+            budget["schema_retry_count"] = int(budget.get("schema_retry_count", 0) or 0) + 1
             messages.append({"role": "assistant", "content": response.content or ""})
             messages.append({"role": "user", "content": _feedback(decision)})
         raise RunFailure(

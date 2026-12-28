@@ -236,7 +236,8 @@ def test_route_allowlist_and_core_routes():
         ],
     )
     assert route_after_quality(_state(quality_review=data_route)) == "data_analyst"
-    assert route_after_quality(_state(quality_review=revise, budget=_budget(repair_count=3))) == "fail"
+    assert route_after_quality(_state(quality_review=revise, budget=_budget(repair_count=3))) == "report_generator"
+    assert route_after_quality(_state(quality_review=revise, budget=_budget(repair_count=4))) == "fail"
     assert route_after_quality(_state(quality_review=None)) == "quality_checker"
 
     approved = _state(draft_report=_report(), validator_approved=True)
@@ -281,7 +282,7 @@ def test_route_allowlist_and_core_routes():
                 validation_violations=[
                     {"path": "report", "code": "REPORT_SCHEMA_INVALID", "message": "bad"}
                 ],
-                budget=_budget(repair_count=3),
+                budget=_budget(repair_count=4),
             )
         )
         == "fail"

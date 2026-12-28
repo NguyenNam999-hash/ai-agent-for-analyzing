@@ -366,6 +366,7 @@ class RunBudgetState(StrictModel):
     started_at: float | None = Field(default=None, ge=0)
     agent_turn_counts: dict[AgentName, int] = Field(default_factory=dict)
     repair_count: int = Field(default=0, ge=0)
+    schema_retry_count: int = Field(default=0, ge=0)
     followup_count: int = Field(default=0, ge=0)
     policy_violations: int = Field(default=0, ge=0)
 

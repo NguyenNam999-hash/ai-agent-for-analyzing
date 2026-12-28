@@ -382,6 +382,97 @@ def test_data_analyst_question_mode_and_sql_guard_failure():
     )
 
 
+def test_data_analyst_reuses_duplicate_tool_calls_without_reexecuting():
+    question_analysis = _analysis(
+        goal_status={
+            key: ("ok" if key == "product_preferences" else "not_requested") for key in GOAL_KEYS
+        },
+        goal_evidence={key: (["ev_0001"] if key == "product_preferences" else []) for key in GOAL_KEYS},
+    )
+    tools = FakeTools()
+    deps = _deps(
+        [
+            _response(
+                tool_calls=[
+                    _call("c1", "product_preferences", {"limit": 5}),
+                    _call("c2", "product_preferences", {"limit": 5}),
+                ],
+                finish_reason="tool_calls",
+            ),
+            _response(tool_calls=[_analysis_complete_call(question_analysis)]),
+        ],
+        tools=tools,
+    )
+    result = make_data_analyst_node(deps)(
+        _state(mode="question", question="Which category leads revenue?")
+    )
+    assert result["analysis"]["goal_status"]["product_preferences"] == "ok"
+    assert len(tools.calls) == 1
+    assert len(deps.evidence_by_id) == 1
+    assert result["budget"]["tool_calls"] == 3
+    assert any(
+        '"reused": true' in message.get("content", "")
+        for message in deps.gateway.calls[1]["request"].messages
+        if message.get("role") == "tool"
+    )
+
+
+def test_data_analyst_run_sql_cap_stops_repeated_queries():
+    class FakeSql:
+        def __init__(self):
+            self.calls = []
+
+        def run_sql(self, sql, purpose):
+            self.calls.append((sql, purpose))
+            return {"rows": [{"value": 1}], "returned_rows": 1, "truncated": False, "sql_hash": "h"}
+
+    fake_sql = FakeSql()
+    question_analysis = _analysis(
+        goal_status={
+            key: ("ok" if key == "product_preferences" else "not_requested") for key in GOAL_KEYS
+        },
+        goal_evidence={key: (["ev_0001"] if key == "product_preferences" else []) for key in GOAL_KEYS},
+    )
+    deps = _deps(
+        [
+            _response(
+                tool_calls=[
+                    _call(
+                        "s1",
+                        "run_sql",
+                        {"sql": "SELECT stock_code FROM retail_vn.dim_products LIMIT 1", "purpose": "one"},
+                    ),
+                    _call(
+                        "s2",
+                        "run_sql",
+                        {"sql": "SELECT stock_code FROM retail_vn.dim_products LIMIT 2", "purpose": "two"},
+                    ),
+                    _call(
+                        "s3",
+                        "run_sql",
+                        {"sql": "SELECT stock_code FROM retail_vn.dim_products LIMIT 3", "purpose": "three"},
+                    ),
+                ],
+                finish_reason="tool_calls",
+            ),
+            _response(tool_calls=[_analysis_complete_call(question_analysis)]),
+        ],
+        tools=FakeTools(),
+    )
+    deps.sql_executor = fake_sql
+    deps.max_run_sql_calls = 2
+    result = make_data_analyst_node(deps)(
+        _state(mode="question", question="Which category leads revenue?")
+    )
+    assert result["analysis"]["goal_status"]["product_preferences"] == "ok"
+    assert len(fake_sql.calls) == 2
+    assert any(
+        "SQL_CALL_LIMIT_REACHED" in message.get("content", "")
+        for message in deps.gateway.calls[1]["request"].messages
+        if message.get("role") == "tool"
+    )
+
+
 def test_data_analyst_cancel_and_budget_failures():
     deps = _deps(
         [_response(tool_calls=[_call("c1", "product_preferences", {})])],
@@ -423,7 +514,8 @@ def test_insight_generator_valid_repair_followup_and_no_tools():
     )
     repaired = make_insight_generator_node(repair_deps)(_state(analysis=_analysis()))
     assert repaired["insights"]["needs_more_evidence"][0]["goal"] == "purchase_trends"
-    assert repaired["budget"]["repair_count"] == 1
+    assert repaired["budget"]["schema_retry_count"] == 1
+    assert repaired["budget"].get("repair_count", 0) == 0
     assert len(repair_deps.gateway.calls) == 2
     assert any(
         "INSIGHT_UNGROUNDED_NUMBER" in message.get("content", "")
@@ -454,7 +546,8 @@ def test_report_generator_valid_repair_and_no_tools():
         _state(analysis=_analysis(), insights=_insight())
     )
     assert repaired["draft_report"]["mode"] == "full"
-    assert repaired["budget"]["repair_count"] == 1
+    assert repaired["budget"]["schema_retry_count"] == 1
+    assert repaired["budget"].get("repair_count", 0) == 0
     assert len(repair_deps.gateway.calls) == 2
     assert any(
         "REPORT_UNGROUNDED_NUMBER" in message.get("content", "")

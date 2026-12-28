@@ -409,7 +409,7 @@ def _trace_metadata(settings: Any, case: dict[str, Any], *, config: str, rep: in
             "graph_version": getattr(settings, "agent_graph_version", "graph-v2"),
             "agents_version": getattr(settings, "agent_agents_version", "agents-v2"),
             "guardrails_version": getattr(settings, "agent_guardrails_version", "guardrails-v2"),
-            "prompt_version": getattr(settings, "agent_prompt_version", "prompt-v2.2"),
+            "prompt_version": getattr(settings, "agent_prompt_version", "prompt-v2.3"),
             "tools_version": getattr(settings, "agent_tools_version", "tools-v1"),
             "report_schema_version": "1.0",
         }
@@ -547,12 +547,13 @@ def run_live_v2_case(
         model_configs=make_agent_model_configs(settings, run_id),
         secret_values=secret_values,
         evidence_sink=evidence_sink,
+        max_run_sql_calls=int(getattr(settings, "agent_max_run_sql_calls", 4)),
     )
     versions = {
         "graph_version": getattr(settings, "agent_graph_version", "graph-v2"),
         "agents_version": getattr(settings, "agent_agents_version", "agents-v2"),
         "guardrails_version": getattr(settings, "agent_guardrails_version", "guardrails-v2"),
-        "prompt_version": getattr(settings, "agent_prompt_version", "prompt-v2.2"),
+        "prompt_version": getattr(settings, "agent_prompt_version", "prompt-v2.3"),
         "tools_version": getattr(settings, "agent_tools_version", "tools-v1"),
         "report_schema_version": "1.0",
         "agent_models": {
@@ -1126,7 +1127,7 @@ def run_live_suite(
             "guardrails_version": (
                 getattr(settings, "agent_guardrails_version", "guardrails-v2") if config == "v2" else None
             ),
-            "prompt_version": getattr(settings, "agent_prompt_version", "prompt-v2.2") if config == "v2" else "prompt-v1",
+            "prompt_version": getattr(settings, "agent_prompt_version", "prompt-v2.3") if config == "v2" else "prompt-v1",
             "tools_version": getattr(settings, "agent_tools_version", "tools-v1"),
             "report_schema_version": "1.0",
         },

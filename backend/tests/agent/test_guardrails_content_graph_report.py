@@ -151,6 +151,25 @@ def test_content_guardrails_for_insight_and_quality():
     assert pass_with_major.decision == "repair"
     assert pass_with_major.code == "QUALITY_REVIEW_INVALID"
 
+    minor_revise = guard_quality(
+        _ctx(),
+        {
+            "verdict": "revise",
+            "score": 88,
+            "summary": "Optional wording polish.",
+            "issues": [
+                {
+                    "id": "q_001",
+                    "severity": "minor",
+                    "code": "MINOR_STYLE",
+                    "message": "Polish wording.",
+                }
+            ],
+        },
+    )
+    assert minor_revise.decision == "repair"
+    assert minor_revise.code == "QUALITY_REVIEW_INVALID"
+
     secret_quality = guard_quality(
         _ctx(),
         {"verdict": "pass", "score": 90, "summary": "postgresql://u:p@host/db", "issues": []},

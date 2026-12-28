@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import time
 from typing import Any
@@ -109,6 +110,7 @@ def _row_count(data: Any) -> int:
 
 def make_data_analyst_node(deps: NodeDeps):
     tool_schemas = build_data_analyst_tool_schemas()
+    tool_cache: dict[str, tuple[str, dict[str, Any]]] = {}
 
     def _record_error(
         tool_name: str,
@@ -156,6 +158,7 @@ def make_data_analyst_node(deps: NodeDeps):
         }
         messages = build_v2_messages("data_analyst", user_payload)
         new_evidence_ids: list[str] = []
+        seen_in_call: set[str] = set()
         reminded = False
         context = guardrail_context(state, deps, node="data_analyst", agent="data_analyst")
 
@@ -355,6 +358,51 @@ def make_data_analyst_node(deps: NodeDeps):
                     messages.append(_tool_message(call, deps.evidence_by_id[evidence_id]["payload"]))
                     continue
 
+                cache_key = (
+                    f"{name}:"
+                    + json.dumps(args.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)
+                )
+                cached = tool_cache.get(cache_key)
+                if cached is not None:
+                    evidence_id, cached_payload = cached
+                    if cache_key in seen_in_call:
+                        reused_payload: dict[str, Any] = {
+                            "ok": True,
+                            "evidence_id": evidence_id,
+                            "tool": name,
+                            "meta": {"reused": True},
+                            "message": (
+                                f"Reuse existing evidence {evidence_id} from this run; "
+                                "do not call this tool with the same arguments again."
+                            ),
+                        }
+                    else:
+                        reused_payload = copy.deepcopy(cached_payload)
+                        reused_payload.setdefault("meta", {})["reused"] = True
+                    seen_in_call.add(cache_key)
+                    messages.append(_tool_message(call, reused_payload))
+                    continue
+
+                if name == "run_sql":
+                    existing_sql_calls = sum(
+                        1
+                        for record in deps.evidence_by_id.values()
+                        if record.get("tool_name") == "run_sql"
+                    )
+                    if existing_sql_calls >= max(0, int(deps.max_run_sql_calls)):
+                        messages.append(
+                            _tool_message(
+                                call,
+                                make_error_envelope(
+                                    name,
+                                    "SQL_CALL_LIMIT_REACHED",
+                                    "The per-run run_sql call cap is reached. Use existing evidence and finish with complete_analysis.",
+                                    hint="Do not call run_sql again; rely on curated tools/existing evidence.",
+                                ),
+                            )
+                        )
+                        continue
+
                 started = time.perf_counter()
                 try:
                     if name == "run_sql":
@@ -416,7 +464,7 @@ def make_data_analyst_node(deps: NodeDeps):
                         new_evidence_ids.append(evidence_id)
                         messages.append(_tool_message(call, deps.evidence_by_id[evidence_id]["payload"]))
                         continue
-                    evidence_id, _ = store_evidence(
+                    evidence_id, stored_record = store_evidence(
                         deps,
                         tool_name=name,
                         arguments=args.model_dump(mode="json"),
@@ -428,6 +476,8 @@ def make_data_analyst_node(deps: NodeDeps):
                         elapsed_ms=elapsed_ms,
                         evidence_id=evidence_id,
                     )
+                    tool_cache[cache_key] = (evidence_id, stored_record.get("payload") or payload)
+                    seen_in_call.add(cache_key)
                     new_evidence_ids.append(evidence_id)
                     messages.append(_tool_message(call, deps.evidence_by_id[evidence_id]["payload"]))
                 except RunFailure:

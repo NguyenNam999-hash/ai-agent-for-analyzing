@@ -17,7 +17,7 @@ configs:
     graph_version: graph-v2
     agents_version: agents-v2
     guardrails_version: guardrails-v2
-    prompt_version: prompt-v2.2
+    prompt_version: prompt-v2.3
     tools_version: tools-v1
     report_schema: "1.0"
   primary:
@@ -32,7 +32,7 @@ configs:
     graph_version: graph-v2
     agents_version: agents-v2
     guardrails_version: guardrails-v2
-    prompt_version: prompt-v2.2
+    prompt_version: prompt-v2.3
     tools_version: tools-v1
     report_schema: "1.0"
 
