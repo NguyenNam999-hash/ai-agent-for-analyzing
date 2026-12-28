@@ -108,7 +108,7 @@ def route_after_insight(state: Any, *, limits: Mapping[str, Any] | None = None) 
         return "insight_generator"
     needs = field(insights, "needs_more_evidence", []) or []
     if needs:
-        if _followup_count(state) < _limit_int(limits, "max_followups", MAX_FOLLOWUPS):
+        if _followup_count(state) <= _limit_int(limits, "max_followups", MAX_FOLLOWUPS):
             return "data_analyst"
         return "fail"
     return "report_generator"

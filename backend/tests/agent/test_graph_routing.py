@@ -198,9 +198,14 @@ def test_route_allowlist_and_core_routes():
 
     assert route_after_insight(_state(insights=_insight())) == "report_generator"
     assert route_after_insight(_state(insights=_insight(needs=[{"goal": "product_preferences", "question": "q", "reason": "r"}]))) == "data_analyst"
-    exhausted = _state(
+    allowed_followup = _state(
         insights=_insight(needs=[{"goal": "product_preferences", "question": "q", "reason": "r"}]),
         budget=_budget(followup_count=2),
+    )
+    assert route_after_insight(allowed_followup) == "data_analyst"
+    exhausted = _state(
+        insights=_insight(needs=[{"goal": "product_preferences", "question": "q", "reason": "r"}]),
+        budget=_budget(followup_count=3),
     )
     assert route_after_insight(exhausted) == "fail"
     assert route_after_insight(_state()) == "insight_generator"

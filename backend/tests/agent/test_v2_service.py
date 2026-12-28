@@ -324,7 +324,7 @@ def test_v2_default_limits_and_prompt_guidance_align_with_docs():
         "data_analyst": 16_384,
         "insight_generator": 16_384,
         "report_generator": 32_768,
-        "quality_checker": 8_192,
+        "quality_checker": 16_384,
     }
 
     insight_prompt = V2_AGENT_PROMPTS["insight_generator"].lower()

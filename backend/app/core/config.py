@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     agent_max_output_tokens_data_analyst: int = 16_384
     agent_max_output_tokens_insight: int = 16_384
     agent_max_output_tokens_report: int = 32_768
-    agent_max_output_tokens_quality: int = 8_192
+    agent_max_output_tokens_quality: int = 16_384
     agent_max_run_sql_calls: int = 4
     agent_run_cost_limit_usd: float = 0.05
     agent_orchestrator: Literal["legacy_loop", "langgraph_multi_agent"] = "langgraph_multi_agent"
