@@ -561,6 +561,41 @@ def test_validator_renderer_finalize_valid_and_invalid():
     assert exc.value.code == "GUARDRAIL_FINALIZE_BLOCKED"
 
 
+def test_repair_feedback_and_quality_evidence_reach_agents():
+    quality = _quality("revise")
+    validation = [
+        {"path": "report.goals.product_preferences", "code": "REPORT_GOAL_MISSING", "message": "bad"}
+    ]
+    state = _state(
+        analysis=_analysis(),
+        insights=_insight(),
+        draft_report=_full_report(),
+        quality_review=quality,
+        validation_violations=validation,
+    )
+
+    report_deps = _deps([_response(content=json.dumps(_full_report()))], evidence={"ev_0001": _evidence()})
+    make_report_generator_node(report_deps)(state)
+    report_payload = json.loads(report_deps.gateway.calls[0]["request"].messages[1]["content"])
+    assert report_payload["quality_review"] == quality
+    assert report_payload["validation_violations"] == validation
+
+    quality_deps = _deps([_response(content=json.dumps(_quality("pass")))], evidence={"ev_0001": _evidence()})
+    make_quality_checker_node(quality_deps)(
+        _state(analysis=_analysis(), insights=_insight(), draft_report=_full_report())
+    )
+    quality_payload = json.loads(quality_deps.gateway.calls[0]["request"].messages[1]["content"])
+    assert quality_payload["evidence"][0]["evidence_id"] == "ev_0001"
+
+    insight_deps = _deps([_response(content=json.dumps(_insight()))], evidence={"ev_0001": _evidence()})
+    make_insight_generator_node(insight_deps)(
+        _state(analysis=_analysis(), validation_violations=validation, quality_review=quality)
+    )
+    insight_payload = json.loads(insight_deps.gateway.calls[0]["request"].messages[1]["content"])
+    assert insight_payload["validation_violations"] == validation
+    assert insight_payload["quality_review"] == quality
+
+
 def test_gateway_errors_are_mapped_to_run_failures():
     deps = _deps([GatewayError("MODEL_TIMEOUT", "timed out")], evidence={"ev_0001": _evidence()})
     with pytest.raises(RunFailure) as exc:

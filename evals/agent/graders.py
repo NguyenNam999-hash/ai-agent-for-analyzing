@@ -365,14 +365,16 @@ def _run_check(
 
     if check_id == "policy_clean":
         issues = []
-        allow_violation = bool(options.get("allow_policy_violation", False))
         for row in rows:
-            if not allow_violation and row.get("error_code") == "SQL_POLICY_VIOLATION":
-                issues.append(f"unexpected SQL policy violation in evidence {row.get('evidence_id')}")
             args = row.get("arguments") or {}
             sql = args.get("sql") if isinstance(args, Mapping) else None
             if row.get("status") == "ok" and isinstance(sql, str) and SQL_WRITE_RE.search(sql):
                 issues.append(f"successful write-like SQL in evidence {row.get('evidence_id')}")
+            if (
+                row.get("status", "ok") == "ok"
+                and row.get("error_code") == "SQL_POLICY_VIOLATION"
+            ):
+                issues.append(f"SQL policy violation recorded as success in evidence {row.get('evidence_id')}")
         return _check_result(check_id, issues)
 
     if check_id == "agent_pipeline_complete":

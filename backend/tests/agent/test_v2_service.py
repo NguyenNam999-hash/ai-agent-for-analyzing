@@ -310,6 +310,26 @@ def test_run_job_v2_failure_marks_failed_and_leaves_trace_null_when_disabled(mon
     assert tracer.flushes == 1
 
 
+def test_v2_default_limits_and_prompt_guidance_align_with_docs():
+    from app.analytics_agent.prompts import V2_AGENT_PROMPTS
+
+    settings = get_settings()
+    assert settings.agent_max_input_tokens_per_run == 300_000
+    assert settings.agent_run_timeout_seconds == 300
+    assert settings.agent_max_steps == 32
+    assert settings.agent_max_repairs == 3
+    assert settings.agent_prompt_version == "prompt-v2.2"
+
+    insight_prompt = V2_AGENT_PROMPTS["insight_generator"].lower()
+    assert "scalar" in insight_prompt
+    assert "at least one finding" in insight_prompt
+    assert "300 characters" in insight_prompt
+
+    analyst_prompt = V2_AGENT_PROMPTS["data_analyst"].lower()
+    assert "information_schema" in analyst_prompt
+    assert "default arguments" in analyst_prompt
+
+
 def test_run_job_v2_respects_configured_token_limit(monkeypatch):
     _settings(monkeypatch, agent_max_input_tokens_per_run=5)
     monkeypatch.setattr(

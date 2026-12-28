@@ -141,6 +141,10 @@ def make_data_analyst_node(deps: NodeDeps):
         budget = copy_budget(state)
         request = state.get("request") or {}
         plan = state.get("plan") or {}
+        insights = state.get("insights") or {}
+        followup_request = state.get("followup_request") or (
+            insights.get("needs_more_evidence") if isinstance(insights, dict) else None
+        )
         user_payload: dict[str, Any] = {
             "mode": request.get("mode", "full"),
             "question": request.get("question", ""),
@@ -148,7 +152,7 @@ def make_data_analyst_node(deps: NodeDeps):
             "dataset_version": request.get("dataset_version", deps.dataset_version),
             "as_of_date": request.get("as_of_date", deps.as_of_date),
             "focus": plan.get("focus") or state.get("focus"),
-            "followup_request": state.get("followup_request"),
+            "followup_request": followup_request,
         }
         messages = build_v2_messages("data_analyst", user_payload)
         new_evidence_ids: list[str] = []

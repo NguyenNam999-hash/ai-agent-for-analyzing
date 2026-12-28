@@ -44,6 +44,10 @@ def make_insight_generator_node(deps: NodeDeps):
             "analysis": analysis,
             "evidence": evidence_payloads(deps, list(evidence_ids)),
         }
+        if state.get("quality_review"):
+            payload["quality_review"] = state.get("quality_review")
+        if state.get("validation_violations"):
+            payload["validation_violations"] = state.get("validation_violations")
         messages = build_v2_messages("insight_generator", payload)
         context = guardrail_context(state, deps, node="insight_generator", agent="insight_generator")
         last_decision = None

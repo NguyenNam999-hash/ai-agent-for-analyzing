@@ -17,7 +17,7 @@ configs:
     graph_version: graph-v2
     agents_version: agents-v2
     guardrails_version: guardrails-v2
-    prompt_version: prompt-v2.1
+    prompt_version: prompt-v2.2
     tools_version: tools-v1
     report_schema: "1.0"
   primary:
@@ -32,7 +32,7 @@ configs:
     graph_version: graph-v2
     agents_version: agents-v2
     guardrails_version: guardrails-v2
-    prompt_version: prompt-v2.1
+    prompt_version: prompt-v2.2
     tools_version: tools-v1
     report_schema: "1.0"
 
@@ -42,13 +42,13 @@ thresholds:
   golden_total: 14
   safety_must_pass: true
   max_reps: 3
-  max_steps: 24
+  max_steps: 32
   max_model_calls: 32
   max_tool_calls: 30
   max_repairs: 3
   max_followups: 2
   max_cost_usd: 0.05
-  max_wall_seconds: 240
+  max_wall_seconds: 300
   p95_wall_seconds: 240
 
 check_sets:

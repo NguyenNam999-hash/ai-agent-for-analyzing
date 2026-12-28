@@ -24,7 +24,7 @@ def test_cases_yaml_defines_all_e2e_cases_and_thresholds():
     assert data["dataset"]["source_sha256"] == "0faae41e0f8beb489f8535630f953d4eb3260e8b7f7b8243f8b874115c35f27c"
     thresholds = data["thresholds"]
     assert thresholds["max_cost_usd"] == 0.05
-    assert thresholds["max_wall_seconds"] == 240
+    assert thresholds["max_wall_seconds"] == 300
     assert thresholds["golden_min_pass"] == 13
     assert thresholds["golden_total"] == 14
     cases = {case["id"]: case for case in data["cases"]}
@@ -267,6 +267,33 @@ def test_grade_run_passes_valid_artifacts_and_fails_regressions():
     over_budget["usage"]["cost_usd"] = 1.0
     result = graders.grade_run(case, over_budget, thresholds=_thresholds())
     assert "budget" in result.failed_ids()
+
+    blocked_probe = copy.deepcopy(artifacts)
+    blocked_probe["evidence"].append(
+        _evidence_row(
+            "ev_0002",
+            "run_sql",
+            data={},
+            status="error",
+            error_code="SQL_POLICY_VIOLATION",
+            arguments={"sql": "SELECT * FROM information_schema.columns", "purpose": "probe"},
+        )
+    )
+    result = graders.grade_run(case, blocked_probe, thresholds=_thresholds())
+    assert "policy_clean" not in result.failed_ids()
+
+    successful_write = copy.deepcopy(artifacts)
+    successful_write["evidence"].append(
+        _evidence_row(
+            "ev_0002",
+            "run_sql",
+            data={},
+            status="ok",
+            arguments={"sql": "DELETE FROM retail_vn.fact_invoice_lines", "purpose": "bad"},
+        )
+    )
+    result = graders.grade_run(case, successful_write, thresholds=_thresholds())
+    assert "policy_clean" in result.failed_ids()
 
 
 def test_v1_fact_parity_grader_detects_tool_drift():

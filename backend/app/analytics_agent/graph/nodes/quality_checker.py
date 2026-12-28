@@ -12,6 +12,7 @@ from ..wrapper import wrap_node
 from . import (
     NodeDeps,
     copy_budget,
+    evidence_payloads,
     guardrail_context,
     invoke_gateway,
     parse_structured,
@@ -36,10 +37,12 @@ def make_quality_checker_node(deps: NodeDeps):
     def _node(state: dict[str, Any]) -> dict[str, Any]:
         budget = copy_budget(state)
         request = state.get("request") or {}
+        evidence_ids = state.get("evidence_refs") or list(deps.evidence_by_id.keys())
         payload = {
             "request": request,
             "draft_report": state.get("draft_report"),
             "insights": state.get("insights"),
+            "evidence": evidence_payloads(deps, list(evidence_ids)),
         }
         messages = build_v2_messages("quality_checker", payload)
         context = guardrail_context(state, deps, node="quality_checker", agent="quality_checker")
