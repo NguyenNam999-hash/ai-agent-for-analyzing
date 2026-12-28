@@ -67,6 +67,24 @@ No cutover sign-off; next fixes should add v2 per-agent output caps, tool
 reuse/dedup to cut duplicate context, and repair-route off-by-one/feedback
 budget tuning.
 
+## Option 1–3 verification matrix (2026-12-28, timestamp `20261228T140147Z`)
+
+After tool reuse/cache, run_sql cap, per-agent output caps, schema-retry
+separation, quality minor-revise guard, repair-route off-by-one, follow-up
+allowance, insight cap 16k, quality cap 16k:
+
+| Config | Runs passed | Cases all-reps | p95 wall | Cost | Trace coverage |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v2 primary | 37/42 | 9/14 | 195.8 s | $0.5218 | 100% |
+| v1 legacy | 42/42 | 14/14 | 91.0 s | $0.2402 | 100% |
+
+v2 still misses the 13/14 gate. Remaining failures: `E2E-02` rep2 and
+`E2E-04` rep3 provider `APITimeoutError` (MODEL_HTTP_ERROR), `E2E-06` rep2
+Insight output truncated at 16k, `E2E-09` rep3 Insight evidence validation
+after 4 turns, `E2E-12` rep1 input-token 300k cap after insight/report repair
+loops. v1 reaches 14/14. Safety E2E-11/E2E-15 pass both configs. No cutover
+sign-off.
+
 ## Smoke coverage
 
 ## Live failures found and fixed during smoke

@@ -535,7 +535,7 @@ report/API compatibility.
   diffed against doc 04/v1 reference values and live read-only tools.
 - `run_eval.py --deterministic` runs L1–L6:
   L1=PASS L2=PASS L3=PASS L4=PASS L5=PASS L6=PASS.
-- Current baseline: backend 176 tests passed; frontend 55 tests passed;
+- Current baseline: backend 178 tests passed; frontend 55 tests passed;
   lint/build clean; `--validate` suite valid (18 cases).
 - Added deterministic cancel-before-each-graph-stage coverage (8 stages).
 - Added live runner (`--live --config v1|v2|both --reps N --cases ... --trace
@@ -597,11 +597,25 @@ SQL loop, `E2E-09` rep2 shared repair budget after schema retries,
 E2E-11/E2E-15 passed 3/3 both configs, trace coverage 100%, no secrets/CoT.
 No cutover sign-off.
 
+After Option 1–3 fixes (`7f3e37a`, `e246c8e`, `66d0f42`: tool reuse/dedup,
+run_sql cap, per-agent output caps, schema-retry separation, quality
+minor-revise guard, repair/follow-up route off-by-one, insight/quality caps),
+matrix `20261228T140147Z` ran:
+
+- v2 primary: **37/42 runs passed, 9/14 cases all-reps**, p95 195.8s, cost
+  $0.5218, trace 100%.
+- v1 legacy: **42/42 runs passed, 14/14 cases all-reps**, p95 91.0s, cost
+  $0.2402, trace 100%.
+
+v2 gate still **not met**: 2 provider `APITimeoutError`, Insight 16k truncation
+(E2E-06), Insight evidence retries after 4 turns (E2E-09), input-token 300k
+after repair loops (E2E-12). v1 reaches 14/14. No cutover sign-off.
+
 ### 9.4 Remaining for Phase 5
 
-- Add v2 per-agent output caps, tool reuse/dedup to cut repeated context, and
-  tune repair-route off-by-one/feedback budget; re-run v2 matrix to clear the
-  13/14 gate.
+- Raise Insight cap to 32k, raise Insight turn retry cap modestly, compact
+  evidence context for Insight/Report/Quality, and handle transient provider
+  timeouts; re-run v2 matrix to clear 13/14 gate.
 - Run `high`/`max` variant comparison if needed and record decision.
 - Record final gate decision before freezing/removing `legacy_loop` rollback
   window.

@@ -17,7 +17,7 @@
 - E2E: `cd frontend && npm run test:e2e`; needs a running stack at `http://localhost:5173` (override with `E2E_BASE_URL`). Use `PLAYWRIGHT_CHANNEL=chrome` to avoid bundled Chromium install. Repo E2E covers auth/shell flow, not the analytics agent.
 - Local dev without Docker: `docker compose up -d db`; backend from `backend/` (`alembic upgrade head`, then `uvicorn app.main:app --reload`); frontend `npm run dev`. Run backend commands from `backend/` because settings load `.env` and `.llm.env` relative to cwd.
 - Docker: `docker compose up -d --build`; backend entrypoint runs `alembic upgrade head`. Frontend 5173, API 8000, Postgres 5432.
-- No CI workflow, pre-commit hook, or repo-local OpenCode config exists; run the commands above for verification. Current baseline (verified 2026-12-28): 176 backend tests, 55 frontend tests, lint and build clean; deterministic L1–L6 pass.
+- No CI workflow, pre-commit hook, or repo-local OpenCode config exists; run the commands above for verification. Current baseline (verified 2026-12-28): 178 backend tests, 55 frontend tests, lint and build clean; deterministic L1–L6 pass.
 - Phase 0 spikes (`scripts/phase0/`) use the spike venv described in `scripts/phase0/README.md`, not normal test runs; they make live provider/Langfuse calls or create/drop a temporary `phase0_spike_*` schema in app DB.
 - Migrations live in `backend/migrations/versions/` (`0003_agent_v2` adds v2 run fields, evidence provenance, `analytics_run_events`); verified upgrade/downgrade on Postgres 16.
 
