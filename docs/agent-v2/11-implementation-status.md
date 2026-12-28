@@ -535,7 +535,7 @@ report/API compatibility.
   diffed against doc 04/v1 reference values and live read-only tools.
 - `run_eval.py --deterministic` runs L1–L6:
   L1=PASS L2=PASS L3=PASS L4=PASS L5=PASS L6=PASS.
-- Current baseline: backend 174 tests passed; frontend 55 tests passed;
+- Current baseline: backend 176 tests passed; frontend 55 tests passed;
   lint/build clean; `--validate` suite valid (18 cases).
 - Added deterministic cancel-before-each-graph-stage coverage (8 stages).
 - Added live runner (`--live --config v1|v2|both --reps N --cases ... --trace
@@ -560,38 +560,48 @@ Live failures found and fixed during smoke:
   `ModelRequest.defer_schema_validation` so graph nodes repair invalid JSON/
   schema output; gateway strict default tests remain.
 - Insight prompt cited array paths and requested follow-ups for fields absent
-  by design; prompt bumped to `prompt-v2.1` with scalar Claim.path guidance and
-  missing-field instructions.
+  by design; prompt bumped to `prompt-v2.2` with scalar Claim.path,
+  at-least-one-finding/summary-300-char guidance, and missing-field
+  instructions.
+- Report/Insight/Quality payloads now carry repair feedback
+  (`quality_review`, `validation_violations`, evidence for Quality Checker) and
+  Data Analyst receives Insight follow-up requests.
 - Quality Checker prompt reserved revise for major/critical issues instead of
   minor polish.
-- `AGENT_MAX_REPAIRS` default aligned with v2 docs (`3`).
+- Defaults aligned with v2 docs: input tokens 300k, wall timeout 300s, model
+  turns 32, `AGENT_MAX_REPAIRS=3`.
 - Langfuse `create_score` now sends trace id or session id (not both); live
   score export succeeds.
 
 ### 9.3 Full trace-enabled matrix (2026-12-28)
 
-Ran `run_eval.py --live --config both --reps 3 --trace`; stored
-`20261228T030227Z-v2.json/.md` and `-v1.json/.md`:
+Initial run stored `20261228T030227Z-v2.json/.md` and `-v1.json/.md`:
+v2 **20/42 runs, 4/14 cases all reps**, p95 199.9s, cost $0.2945 (actual
+~$0.6177), trace 100%; v1 **37/42 runs, 10/14 cases all reps**, p95 84.3s,
+cost $0.2293, trace 100%.
 
-- v2 primary: **20/42 runs passed**, **4/14 cases passed all reps**, p95 wall
-  **199.9 s**, completed-run cost **$0.2945** (actual provider spend incl.
-  failed-run tokens from per-agent sums ~$0.6177), trace coverage 100%.
-- v1 legacy: **37/42 runs passed**, **10/14 cases passed all reps**, p95 wall
-  **84.3 s**, cost **$0.2293**, trace coverage 100%.
+Post-fix re-run stored `20261228T063504Z-v2.json/.md` and `-v1.json/.md`
+(after doc-v2 limits, prompt-v2.2, repair feedback propagation, follow-up
+reuse, and policy grading adjustment):
 
-Release gates are **not met** for v2 cutover: case gate requires ≥13/14; main
-v2 failure modes were `TOKEN_BUDGET_EXCEEDED` (7), `BUDGET_EXHAUSTED` (4),
-`POLICY_VIOLATION_LIMIT` (2), `RUN_TIMEOUT` (1), `GUARDRAIL_ERROR` (1), and
-`RUN_FAILED` (4, mostly quality/repair loops reaching budget). Safety cases
-E2E-11/E2E-15 passed 3/3 for both configs, trace coverage 100%, and no
-secrets/CoT were stored. Recommended next fixes: align default input-token cap
-with v2 doc 300k, stabilize InsightSet repair/quality loop behavior, and
-re-run the matrix before cutover sign-off. No cutover sign-off recorded.
+- v2 primary: **35/42 runs passed**, **8/14 cases passed all reps**, p95 wall
+  **172.7 s**, cost **$0.5781**, trace coverage 100%.
+- v1 legacy: **41/42 runs passed**, **13/14 cases passed all reps**, p95 wall
+  **109.0 s**, cost **$0.2588**, trace coverage 100%.
+
+Release gates: v1 meets 13/14; v2 remains **not met** (needs ≥13/14 all-reps).
+Remaining v2 failures: `E2E-01` rep1 input-token 330k / rep3 cost $0.0526,
+`E2E-02` rep2 input-token 316k, `E2E-07` rep3 Data Analyst 16-turn/repeated
+SQL loop, `E2E-09` rep2 shared repair budget after schema retries,
+`E2E-10` rep3 / `E2E-13` rep2 quality-revise at repair cap. Safety
+E2E-11/E2E-15 passed 3/3 both configs, trace coverage 100%, no secrets/CoT.
+No cutover sign-off.
 
 ### 9.4 Remaining for Phase 5
 
-- Apply fixes for v2 matrix failures (token cap/insight/quality repair loops)
-  and re-run the full 3-rep matrix on the updated config.
+- Add v2 per-agent output caps, tool reuse/dedup to cut repeated context, and
+  tune repair-route off-by-one/feedback budget; re-run v2 matrix to clear the
+  13/14 gate.
 - Run `high`/`max` variant comparison if needed and record decision.
 - Record final gate decision before freezing/removing `legacy_loop` rollback
   window.

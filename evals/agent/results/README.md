@@ -42,6 +42,31 @@ v2 had 7 `TOKEN_BUDGET_EXCEEDED`, 4 `BUDGET_EXHAUSTED`, 2
 300k, repeated InsightSet schema/repair loops, and some quality/validator
 repair loops exhausting the shared repair budget. No cutover sign-off.
 
+## Post-fix matrix re-run (2026-12-28, timestamp `20261228T063504Z`)
+
+Applied fixes before re-run: doc-v2 defaults (input tokens 300k, wall timeout
+300s, model turns 32, repairs 3), prompt-v2.2 scalar/grounding/summary-length
+guidance, repair feedback propagation into Report/Insight/Quality payloads
+(including quality evidence), Data Analyst follow-up requests reuse, and
+policy_clean accepts blocked read-only policy probes while still failing
+successful write-like SQL.
+
+| Config | Runs passed | Cases all-reps | p95 wall | Cost | Trace coverage |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v2 primary | 35/42 | 8/14 | 172.7 s | $0.5781 | 100% |
+| v1 legacy | 41/42 | 13/14 | 109.0 s | $0.2588 | 100% |
+
+v2 still below the 13/14 all-reps release gate. Remaining 7 v2 failures:
+`E2E-01` rep1 `TOKEN_BUDGET_EXCEEDED` (330k input from duplicate tools),
+rep3 `COST_BUDGET_EXCEEDED` ($0.0526), `E2E-02` rep2
+`TOKEN_BUDGET_EXCEEDED` (316k), `E2E-07` rep3 Data Analyst 16-turn cap
+(repeated `run_sql`), `E2E-09` rep2 shared repair budget exhaustion after
+schema retries, `E2E-10` rep3 and `E2E-13` rep2 quality revise at repair cap.
+v1 meets the 13/14 gate (only `E2E-08` rep3 expected value miss).
+No cutover sign-off; next fixes should add v2 per-agent output caps, tool
+reuse/dedup to cut duplicate context, and repair-route off-by-one/feedback
+budget tuning.
+
 ## Smoke coverage
 
 ## Live failures found and fixed during smoke
