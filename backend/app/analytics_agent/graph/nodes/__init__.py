@@ -255,7 +255,17 @@ def evidence_payloads(deps: NodeDeps, ids: list[str] | None = None) -> list[dict
     for evidence_id in ids:
         record = deps.evidence_by_id.get(evidence_id)
         if record is not None:
-            result.append(record.get("payload") or {})
+            payload = record.get("payload") or {}
+            compact: dict[str, Any] = {
+                "evidence_id": payload.get("evidence_id", evidence_id)
+            }
+            if isinstance(payload, Mapping) and "data" in payload:
+                compact["data"] = payload["data"]
+            elif isinstance(payload, Mapping) and "error" in payload:
+                compact["error"] = payload["error"]
+            else:
+                compact["value"] = payload
+            result.append(compact)
     return result
 
 

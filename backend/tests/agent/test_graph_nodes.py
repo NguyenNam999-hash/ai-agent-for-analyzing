@@ -524,6 +524,19 @@ def test_insight_generator_valid_repair_followup_and_no_tools():
     )
 
 
+def test_insight_generator_allows_six_schema_turns():
+    bad = {"schema_version": "1.0"}
+    deps = _deps(
+        [_response(content=json.dumps(bad)) for _ in range(5)]
+        + [_response(content=json.dumps(_insight()))],
+        evidence={"ev_0001": _evidence()},
+    )
+    result = make_insight_generator_node(deps)(_state(analysis=_analysis()))
+    assert result["insights"]["goal_insights"]["product_preferences"]["status"] == "ok"
+    assert len(deps.gateway.calls) == 6
+    assert result["budget"]["schema_retry_count"] == 5
+
+
 def test_report_generator_valid_repair_and_no_tools():
     deps = _deps(
         [_response(content=json.dumps(_full_report()))],
@@ -679,6 +692,9 @@ def test_repair_feedback_and_quality_evidence_reach_agents():
     )
     quality_payload = json.loads(quality_deps.gateway.calls[0]["request"].messages[1]["content"])
     assert quality_payload["evidence"][0]["evidence_id"] == "ev_0001"
+    assert "data" in quality_payload["evidence"][0]
+    assert "scope" not in quality_payload["evidence"][0]
+    assert "meta" not in quality_payload["evidence"][0]
 
     insight_deps = _deps([_response(content=json.dumps(_insight()))], evidence={"ev_0001": _evidence()})
     make_insight_generator_node(insight_deps)(

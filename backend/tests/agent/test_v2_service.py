@@ -322,7 +322,7 @@ def test_v2_default_limits_and_prompt_guidance_align_with_docs():
     configs = analytics_service.make_agent_model_configs(settings, "run-test")
     assert {agent: cfg.max_output_tokens for agent, cfg in configs.items()} == {
         "data_analyst": 16_384,
-        "insight_generator": 16_384,
+        "insight_generator": 32_768,
         "report_generator": 32_768,
         "quality_checker": 16_384,
     }

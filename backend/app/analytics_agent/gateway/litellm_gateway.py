@@ -160,14 +160,19 @@ def _classify_error(exc: Exception) -> tuple[str, bool, int | None]:
         status = int(status_raw)
     name = type(exc).__name__.lower()
     message = str(exc).lower()
+    if (
+        "timeout" in name
+        or "timeout" in message
+        or "timed out" in message
+        or isinstance(exc, TimeoutError)
+    ):
+        return "MODEL_TIMEOUT", True, status
     if status == 429 or "ratelimit" in name or "rate limit" in message:
         return "MODEL_RATE_LIMITED", True, status
     if status is not None and 400 <= status < 500:
         return "MODEL_HTTP_ERROR", False, status
     if status is not None and status >= 500:
         return "MODEL_HTTP_ERROR", True, status
-    if "timeout" in name or isinstance(exc, TimeoutError):
-        return "MODEL_TIMEOUT", True, status
     if any(token in name for token in ("badrequest", "authentication", "permission", "notfound")):
         return "MODEL_HTTP_ERROR", False, status
     if any(token in name for token in ("connection", "transport", "network")):

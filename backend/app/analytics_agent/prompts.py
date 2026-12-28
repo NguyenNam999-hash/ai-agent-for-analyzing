@@ -188,6 +188,12 @@ def build_v2_messages(agent: str, user_payload: dict[str, Any]) -> list[dict[str
         {"role": "system", "content": V2_AGENT_PROMPTS[agent]},
         {
             "role": "user",
-            "content": json.dumps(user_payload, ensure_ascii=False, sort_keys=True, default=str),
+            "content": json.dumps(
+                user_payload,
+                ensure_ascii=False,
+                sort_keys=True,
+                default=str,
+                separators=(",", ":"),
+            ),
         },
     ]

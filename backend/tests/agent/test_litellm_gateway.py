@@ -268,6 +268,22 @@ def test_retries_transient_errors_but_not_client_errors_or_timeouts_beyond_cap()
     assert exc.value.code == "MODEL_TIMEOUT"
     assert len(timeout_calls) == 2
 
+    class APITimeoutError(Exception):
+        status_code = 408
+
+    api_timeout_calls = []
+
+    def api_timeout(**kwargs):
+        api_timeout_calls.append(1)
+        raise APITimeoutError("Request timed out.")
+
+    with pytest.raises(GatewayError) as exc:
+        LiteLLMGateway(completion=api_timeout, sleep=lambda s: None).complete(
+            ModelRequest(agent="data_analyst", messages=[]), _config(max_retries=1)
+        )
+    assert exc.value.code == "MODEL_TIMEOUT"
+    assert len(api_timeout_calls) == 2
+
 
 def test_truncation_and_missing_config_errors():
     truncated = LiteLLMGateway(

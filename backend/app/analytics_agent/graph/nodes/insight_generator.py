@@ -18,7 +18,7 @@ from . import (
     parse_structured,
 )
 
-MAX_INSIGHT_TURNS = 4
+MAX_INSIGHT_TURNS = 6
 
 
 def _feedback(decision: Any) -> str:

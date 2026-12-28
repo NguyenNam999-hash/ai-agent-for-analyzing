@@ -60,7 +60,7 @@ class Settings(BaseSettings):
     agent_max_input_tokens_per_run: int = 300_000
     agent_max_output_tokens_per_call: int = 32768
     agent_max_output_tokens_data_analyst: int = 16_384
-    agent_max_output_tokens_insight: int = 16_384
+    agent_max_output_tokens_insight: int = 32_768
     agent_max_output_tokens_report: int = 32_768
     agent_max_output_tokens_quality: int = 16_384
     agent_max_run_sql_calls: int = 4
