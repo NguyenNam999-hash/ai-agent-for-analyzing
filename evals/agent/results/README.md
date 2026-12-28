@@ -85,6 +85,19 @@ after 4 turns, `E2E-12` rep1 input-token 300k cap after insight/report repair
 loops. v1 reaches 14/14. Safety E2E-11/E2E-15 pass both configs. No cutover
 sign-off.
 
+## Follow-up fixes matrix (2026-12-28, timestamp `20261228T162617Z`)
+
+After insight cap 32k, six insight turns, compact evidence/JSON messages,
+timeout classification retry fix, quality cap 16k, and follow-up off-by-one:
+
+- v2: **40/42 runs passed, 12/14 cases all-reps**, p95 175.1 s, cost $0.5445, trace 100%.
+- v1: **42/42 runs passed, 14/14 cases all-reps**, p95 140.8 s, cost $0.2516, trace 100%.
+
+Only v2 `E2E-02` rep1 (cost $0.0507 over $0.05) and `E2E-07` rep1
+(`RUN_TIMEOUT` 308.9s over 300s) failed; all previously failing cases passed.
+Strict all-reps gate still 12/14; per-run pass rate 40/42 (>13/14); no cutover
+sign-off.
+
 ## Smoke coverage
 
 ## Live failures found and fixed during smoke
