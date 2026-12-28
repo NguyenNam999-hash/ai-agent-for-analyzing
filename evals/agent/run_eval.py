@@ -608,6 +608,21 @@ def run_live_v2_case(
 
     wall_seconds = round(time.monotonic() - started, 3)
     budget = raw_result.get("budget", {}) if isinstance(raw_result, dict) else {}
+    if not budget:
+        records = recording_gateway.records
+        budget = {
+            "model_turns": len(records),
+            "tool_calls": sum(len(record.get("tool_calls") or []) for record in records),
+            "input_tokens": sum(int(record.get("input_tokens", 0) or 0) for record in records),
+            "cached_input_tokens": sum(
+                int(record.get("cached_input_tokens", 0) or 0) for record in records
+            ),
+            "output_tokens": sum(int(record.get("output_tokens", 0) or 0) for record in records),
+            "cost_usd": round(
+                sum(float(record.get("cost_usd", 0.0) or 0.0) for record in records),
+                8,
+            ),
+        }
     status = "completed" if error_code is None and result is not None else (
         "cancelled" if error_code == "CANCELLED" else "failed"
     )

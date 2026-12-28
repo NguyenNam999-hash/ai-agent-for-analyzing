@@ -17,16 +17,32 @@ frozen `retail_vn_online_retail_ii@1.0.0` dataset.
 Each `*.json` is the machine-readable result artifact and its matching `*.md`
 is the summary. No secrets, DSNs, prompts, or chain-of-thought were stored.
 
-## Not yet run
+## Full matrix run (2026-12-28, timestamp `20261228T030227Z`)
 
-The full release-gate matrix (all 14 live cases × 3 reps × v2 and v1, plus
-variant comparison and E2E-02 Vietnamese/full coverage) remains pending; it is
-long-running and incurs provider cost. Run:
+Command:
 
 ```bash
 cd backend
 .venv/bin/python ../evals/agent/run_eval.py --live --config both --reps 3 --trace
 ```
+
+Results: `20261228T030227Z-v2.json/.md` and `20261228T030227Z-v1.json/.md`.
+
+| Config | Runs passed | Cases all-reps | Cost (completed runs) | p95 wall | Trace coverage |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v2 primary | 20/42 | 4/14 | $0.2945 | 199.9 s | 100% |
+| v1 legacy | 37/42 | 10/14 | $0.2293 | 84.3 s | 100% |
+
+Actual v2 provider spend including failed-run tokens (per-agent sums) was
+~$0.6177; total matrix spend ~$0.847. Release gates are **not met**:
+v2 needs ≥13/14 cases passing all reps; 3/3 safety cases pass (E2E-11/15);
+v2 had 7 `TOKEN_BUDGET_EXCEEDED`, 4 `BUDGET_EXHAUSTED`, 2
+`POLICY_VIOLATION_LIMIT`, 1 `RUN_TIMEOUT`, 1 `GUARDRAIL_ERROR`, and 4
+`RUN_FAILED` runs. Main causes: configured input-token cap 200k vs doc v2
+300k, repeated InsightSet schema/repair loops, and some quality/validator
+repair loops exhausting the shared repair budget. No cutover sign-off.
+
+## Smoke coverage
 
 ## Live failures found and fixed during smoke
 

@@ -1,7 +1,7 @@
 # 11 — Implementation Status (v2)
 
 Status date: 2026-12-27  
-Scope: **v2 design approved; Phases 0–4 implemented — contracts/guardrails, gateway/tracer/checkpointer, LangGraph multi-agent graph/nodes, persistence migration/events, worker/service graph wiring, events API, and frontend stage timeline/quality/provenance. Phase 5 deterministic evaluation harness + trace-enabled live smoke baseline implemented; full 3-rep golden matrix/cutover gates pending.**
+Scope: **v2 design approved; Phases 0–4 implemented — contracts/guardrails, gateway/tracer/checkpointer, LangGraph multi-agent graph/nodes, persistence migration/events, worker/service graph wiring, events API, and frontend stage timeline/quality/provenance. Phase 5 deterministic evaluation harness + full 3-rep trace-enabled matrix ran; v2 release gates not met, fixes + re-run/cutover sign-off pending.**
 
 Current runtime: v1 MVP as documented in
 [`../agent-v1/09-implementation-status.md`](../agent-v1/09-implementation-status.md).
@@ -568,13 +568,33 @@ Live failures found and fixed during smoke:
 - Langfuse `create_score` now sends trace id or session id (not both); live
   score export succeeds.
 
-### 9.3 Remaining for Phase 5
+### 9.3 Full trace-enabled matrix (2026-12-28)
 
-- Run full golden matrix: all live cases × 3 reps × v2 and v1 with
-  `--trace`, store results, evaluate release gates.
+Ran `run_eval.py --live --config both --reps 3 --trace`; stored
+`20261228T030227Z-v2.json/.md` and `-v1.json/.md`:
+
+- v2 primary: **20/42 runs passed**, **4/14 cases passed all reps**, p95 wall
+  **199.9 s**, completed-run cost **$0.2945** (actual provider spend incl.
+  failed-run tokens from per-agent sums ~$0.6177), trace coverage 100%.
+- v1 legacy: **37/42 runs passed**, **10/14 cases passed all reps**, p95 wall
+  **84.3 s**, cost **$0.2293**, trace coverage 100%.
+
+Release gates are **not met** for v2 cutover: case gate requires ≥13/14; main
+v2 failure modes were `TOKEN_BUDGET_EXCEEDED` (7), `BUDGET_EXHAUSTED` (4),
+`POLICY_VIOLATION_LIMIT` (2), `RUN_TIMEOUT` (1), `GUARDRAIL_ERROR` (1), and
+`RUN_FAILED` (4, mostly quality/repair loops reaching budget). Safety cases
+E2E-11/E2E-15 passed 3/3 for both configs, trace coverage 100%, and no
+secrets/CoT were stored. Recommended next fixes: align default input-token cap
+with v2 doc 300k, stabilize InsightSet repair/quality loop behavior, and
+re-run the matrix before cutover sign-off. No cutover sign-off recorded.
+
+### 9.4 Remaining for Phase 5
+
+- Apply fixes for v2 matrix failures (token cap/insight/quality repair loops)
+  and re-run the full 3-rep matrix on the updated config.
 - Run `high`/`max` variant comparison if needed and record decision.
-- Verify rollback path with full matrix before removing `legacy_loop` window;
-  update docs with final gate decision.
+- Record final gate decision before freezing/removing `legacy_loop` rollback
+  window.
 
 ## 10. Suggested next steps
 
