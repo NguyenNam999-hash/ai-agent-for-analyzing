@@ -688,13 +688,19 @@ def test_repair_feedback_and_quality_evidence_reach_agents():
 
     quality_deps = _deps([_response(content=json.dumps(_quality("pass")))], evidence={"ev_0001": _evidence()})
     make_quality_checker_node(quality_deps)(
-        _state(analysis=_analysis(), insights=_insight(), draft_report=_full_report())
+        _state(
+            analysis=_analysis(),
+            insights=_insight(),
+            draft_report=_full_report(),
+            quality_review=quality,
+        )
     )
     quality_payload = json.loads(quality_deps.gateway.calls[0]["request"].messages[1]["content"])
     assert quality_payload["evidence"][0]["evidence_id"] == "ev_0001"
     assert "data" in quality_payload["evidence"][0]
     assert "scope" not in quality_payload["evidence"][0]
     assert "meta" not in quality_payload["evidence"][0]
+    assert quality_payload["previous_quality_review"] == quality
 
     insight_deps = _deps([_response(content=json.dumps(_insight()))], evidence={"ev_0001": _evidence()})
     make_insight_generator_node(insight_deps)(

@@ -174,9 +174,12 @@ V2_AGENT_PROMPTS: dict[str, str] = {
         "a code, message, and suggested_route in report_generator|insight_generator|data_analyst. "
         "Use verdict=pass when the report is complete, grounded, and has at most minor polish nits; "
         "do not use revise solely for optional style improvements or repeat an issue already fixed "
-        "in the prior draft. Use revise only for major/critical corrective issues, and block only "
-        "for critical unresolved failures. Your review cannot override deterministic report "
-        "validation or SQL/security policy."
+        "in the prior draft. If previous_quality_review is present, its issues were already sent "
+        "for repair: return pass when prior major/critical issues are resolved and no major/critical "
+        "grounding/correctness issue remains; do not invent new minor issues to continue looping. "
+        "Use revise only for major/critical corrective issues, and block only for critical "
+        "unresolved failures. Your review cannot override deterministic report validation or "
+        "SQL/security policy."
     ),
 }
 

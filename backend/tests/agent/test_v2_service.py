@@ -318,7 +318,7 @@ def test_v2_default_limits_and_prompt_guidance_align_with_docs():
     assert settings.agent_run_timeout_seconds == 300
     assert settings.agent_max_steps == 32
     assert settings.agent_max_repairs == 3
-    assert settings.agent_prompt_version == "prompt-v2.3"
+    assert settings.agent_prompt_version == "prompt-v2.4"
     configs = analytics_service.make_agent_model_configs(settings, "run-test")
     assert {agent: cfg.max_output_tokens for agent, cfg in configs.items()} == {
         "data_analyst": 16_384,

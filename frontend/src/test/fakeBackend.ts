@@ -327,7 +327,7 @@ export class FakeBackend {
         cost_usd: 0.0001,
         dataset_version: 'retail_vn_online_retail_ii@1.0.0',
         model: { provider: 'opencode-go', id: 'deepseek-v4.1-flash', variant: 'low' },
-        prompt_version: legacy ? 'prompt-v1' : 'prompt-v2.3',
+        prompt_version: legacy ? 'prompt-v1' : 'prompt-v2.4',
         tools_version: 'tools-v1',
         report_schema_version: '1.0',
         versions: legacy
@@ -336,7 +336,7 @@ export class FakeBackend {
               graph: 'graph-v2',
               agents: 'agents-v2',
               guardrails: 'guardrails-v2',
-              prompt: 'prompt-v2.3',
+              prompt: 'prompt-v2.4',
               tools: 'tools-v1',
             },
         quality: null,

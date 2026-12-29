@@ -44,6 +44,8 @@ def make_quality_checker_node(deps: NodeDeps):
             "insights": state.get("insights"),
             "evidence": evidence_payloads(deps, list(evidence_ids)),
         }
+        if state.get("quality_review"):
+            payload["previous_quality_review"] = state.get("quality_review")
         messages = build_v2_messages("quality_checker", payload)
         context = guardrail_context(state, deps, node="quality_checker", agent="quality_checker")
         last_decision = None
