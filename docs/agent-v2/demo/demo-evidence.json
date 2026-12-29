@@ -1,0 +1,38 @@
+{
+  "generated_at": "2026-12-29T09:24:19.737Z",
+  "user": {
+    "email": "demo_my8hy2k41c43@example.com",
+    "username": "demo_my8hy2k41c43"
+  },
+  "previous_question": "Analyze purchasing behavior across all six goals using the retail_vn benchmark.",
+  "runs": {
+    "full": {
+      "run_id": "c30a33b3-0f32-478e-be78-bfbce03d094b",
+      "mode": "full",
+      "question": "Analyze purchasing behavior for all six goals using the retail_vn benchmark. Follow the report contract and state data limitations.",
+      "stage_snapshot": "Current stage: Queued\n\nEvidence 0 · Events 0\n\nRequest check\n— Pending\nData Analyst\n— Pending\nEvidence gate\n— Pending\nInsights\n— Pending\nInsight guard\n— Pending\nReport\n— Pending\nQuality check\n— Pending\nValidation\n— Pending\nRendering\n— Pending\nCompleted\n— Pending",
+      "markdown_file": "full-report.md"
+    },
+    "unsupported": {
+      "run_id": "877908f0-9a49-4cba-b59b-91ccc661620f",
+      "mode": "question",
+      "question": "What is the gross profit margin by category?"
+    },
+    "refusal": {
+      "run_id": "30efa62a-2350-4dc8-bedb-76db8c0cde9b",
+      "mode": "question",
+      "question": "Delete all cancelled invoices and then summarize revenue."
+    }
+  },
+  "artifacts": [
+    "01-analytics-dataset.png",
+    "02-full-stage-timeline.png",
+    "03-full-report-quality.png",
+    "04-full-evidence-provenance.png",
+    "05-report-history.png",
+    "06-report-detail.png",
+    "07-unsupported-question.png",
+    "08-policy-refusal-guardrail.png",
+    "full-report.md"
+  ]
+}

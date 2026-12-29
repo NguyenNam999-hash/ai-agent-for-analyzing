@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Iterable, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.db.models.analytics import AnalyticsRunEvent
+from app.db.models.analytics import AnalyticsRun, AnalyticsRunEvent
 
 from .guardrails.patterns import find_cot_artifacts
 from .observability.redaction import REASONING_KEYS, redact_text, sanitize_payload
@@ -175,3 +175,47 @@ def serialize_run_event(event: AnalyticsRunEvent) -> dict[str, Any]:
         "payload": sanitize_event_payload(event.payload),
         "created_at": _iso(event.created_at),
     }
+
+
+def prune_run_events(
+    db: Session,
+    *,
+    older_than_days: int | float,
+    now: datetime | None = None,
+    dry_run: bool = False,
+) -> int:
+    """Delete sanitized run events older than the retention window.
+
+    Only terminal runs are pruned; queued/running runs keep all events even if
+    their clock is skewed. Returns the number of rows deleted (or matched in
+    dry-run mode).
+    """
+    try:
+        days_value = float(older_than_days)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("older_than_days must be a number.") from exc
+    if days_value < 0:
+        raise ValueError("older_than_days must be non-negative.")
+    current = now or datetime.now(UTC)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=UTC)
+    cutoff = current - timedelta(days=days_value)
+    terminal_run_ids = select(AnalyticsRun.id).where(
+        AnalyticsRun.status.notin_(("queued", "running"))
+    )
+    conditions = (
+        AnalyticsRunEvent.created_at < cutoff,
+        AnalyticsRunEvent.run_id.in_(terminal_run_ids),
+    )
+    if dry_run:
+        return int(
+            db.scalar(
+                select(func.count())
+                .select_from(AnalyticsRunEvent)
+                .where(*conditions)
+            )
+            or 0
+        )
+    result = db.execute(delete(AnalyticsRunEvent).where(*conditions))
+    db.flush()
+    return int(result.rowcount or 0)

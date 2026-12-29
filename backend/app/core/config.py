@@ -74,6 +74,8 @@ class Settings(BaseSettings):
     agent_checkpointer: Literal["memory", "postgres"] = "postgres"
     agent_checkpointer_schema: str = "agent_runtime"
     agent_max_graph_steps: int = 60
+    agent_checkpoint_retention_days: int = 14
+    agent_event_retention_days: int = 90
     langfuse_enabled: bool = False
     langfuse_public_key: str | None = None
     langfuse_secret_key: str | None = None
@@ -99,6 +101,13 @@ class Settings(BaseSettings):
     def _refresh_expiry_range(cls, value: int) -> int:
         if not 1 <= value <= 90:
             raise ValueError("REFRESH_TOKEN_EXPIRE_DAYS must be between 1 and 90.")
+        return value
+
+    @field_validator("agent_checkpoint_retention_days", "agent_event_retention_days")
+    @classmethod
+    def _retention_non_negative(cls, value: int) -> int:
+        if value < 0:
+            raise ValueError("Retention days must be non-negative.")
         return value
 
     @field_validator("secret_key")

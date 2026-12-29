@@ -94,11 +94,13 @@ def get_run(
     run = _run_or_404(db, run_id)
     evidence_count = analytics_service.get_evidence_count(db, run_id)
     quality = analytics_service.get_run_quality(db, run)
+    per_agent = analytics_service.get_run_usage_per_agent(db, run)
     role = getattr(user.role, "value", user.role)
     return analytics_service.serialize_run_detail(
         run,
         evidence_count,
         quality=quality,
+        per_agent=per_agent,
         include_trace_id=role == "admin",
     )
 

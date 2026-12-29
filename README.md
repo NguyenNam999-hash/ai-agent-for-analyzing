@@ -9,12 +9,12 @@ A reusable, responsive starter for authenticated dashboards:
 - **Tests:** pytest (SQLite and Postgres), Vitest + Testing Library, Playwright smoke flow
 - **AI Purchasing-Behavior Analyst:** six-goal analysis agent on the `retail_vn` benchmark, exposed at `/analytics` and `/reports`
 
-### AI analyst quick start
+### AI analyst quick start (v2 multi-agent)
 
-1. Load/dataset prerequisites: `uv run --python 3.12 --with duckdb python scripts/dataset/build_dataset.py`, then load `retail_vn` and run `backend/.venv/bin/python scripts/dataset/setup_analytics_prereqs.py` (creates read-only role, dataset metadata, basket stats, and wires `backend/.env`).
-2. Put the model key in `backend/.llm.env` (see `backend/.llm.env.example`). For Docker Compose also set `RETAIL_AGENT_PASSWORD` in root `.env` (written by the setup script helper; see `docs/agent/09-implementation-status.md`).
-3. Run `docker compose up -d --build` and open `http://localhost:5173/analytics`.
-4. Design and implementation docs: [`docs/agent/README.md`](docs/agent/README.md), [`docs/agent/09-implementation-status.md`](docs/agent/09-implementation-status.md), dataset docs: [`docs/dataset.md`](docs/dataset.md).
+1. Load dataset prerequisites: `uv run --python 3.12 --with duckdb python scripts/dataset/build_dataset.py`, then load `retail_vn` and run `backend/.venv/bin/python scripts/dataset/setup_analytics_prereqs.py` (creates read-only `retail_agent_ro`, dataset metadata, basket stats, and wires `backend/.env`).
+2. Put the model key in `backend/.llm.env` (see `backend/.llm.env.example`). For Docker Compose also set `RETAIL_AGENT_PASSWORD` in root `.env`; optional Langfuse tracing uses `LANGFUSE_ENABLED=true` plus keys/host in root `.env` (and `backend/.env` for local backend). Never commit `.env`/`.llm.env`.
+3. Run `docker compose up -d --build` (backend runs `alembic upgrade head`), then open `http://localhost:5173/analytics`. Default `AGENT_ORCHESTRATOR=langgraph_multi_agent`; `legacy_loop` is the rollback path.
+4. Design/status/runbook: [`docs/agent-v2/README.md`](docs/agent-v2/README.md), [`docs/agent-v2/11-implementation-status.md`](docs/agent-v2/11-implementation-status.md), [`docs/agent-v2/12-operations-runbook.md`](docs/agent-v2/12-operations-runbook.md), demo evidence [`docs/agent-v2/demo/README.md`](docs/agent-v2/demo/README.md); dataset docs: [`docs/dataset.md`](docs/dataset.md).
 
 ---
 
@@ -93,8 +93,18 @@ Vite proxies `/api` to `http://localhost:8000` (`frontend/vite.config.ts`), so l
 | `COOKIE_SAMESITE` | `lax` | `lax`, `strict`, or `none`. `none` requires `COOKIE_SECURE=true`. |
 | `COOKIE_DOMAIN` | unset | Optional cookie `Domain`. |
 | `LOG_LEVEL` | `INFO` | Structured JSON logs to stdout. |
+| `AGENT_ENABLED` | `false` (local `.env` sets `true`) | Enables `/api/analytics/*`; disabled returns 503 `AGENT_DISABLED`. |
+| `AGENT_DATABASE_URL` | read-only `retail_agent_ro` DSN | Separate read-only analytics connection; never app role. |
+| `AGENT_DATASET_VERSION` | `retail_vn_online_retail_ii@1.0.0` | Must match `retail_vn.dataset_metadata`; mismatch rejects before model calls. |
+| `AGENT_ORCHESTRATOR` | `langgraph_multi_agent` | `legacy_loop` is the rollback window path. |
+| `AGENT_MODEL_VARIANT` | `low` | Gateway `reasoning_effort`; no silent fallback model. |
+| `AGENT_RUN_TIMEOUT_SECONDS` | `300` | Wall-clock guard; raises `RUN_TIMEOUT`. |
+| `AGENT_RUN_COST_LIMIT_USD` | `0.05` | App price-table cost guard; raises `COST_BUDGET_EXCEEDED`. |
+| `AGENT_CHECKPOINTER` / `_SCHEMA` | `postgres` / `agent_runtime` | LangGraph Postgres/InMemory saver schema. |
+| `AGENT_CHECKPOINT_RETENTION_DAYS` / `AGENT_EVENT_RETENTION_DAYS` | `14` / `90` | Retention defaults for `scripts/agent_ops.py retention`. |
+| `LANGFUSE_ENABLED` + `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY`/`LANGFUSE_HOST` (or `LANGFUSE_BASE_URL`) | `false` | Fail-open tracing; `AGENT_TRACE_CONTENT_MODE=redacted` by default. |
 
-Invalid combinations fail at startup with a validation error: short secret, non-HTTPS production origins, insecure production cookies, `SameSite=None` without `Secure`, empty origins, or expiry values outside range.
+Full v2 environment reference and operator procedures: [`docs/agent-v2/12-operations-runbook.md`](docs/agent-v2/12-operations-runbook.md). Invalid combinations fail at startup with a validation error: short secret, non-HTTPS production origins, insecure production cookies, `SameSite=None` without `Secure`, empty origins, or expiry values outside range.
 
 ### Frontend (`frontend/.env.local` for Vite, or build arg for Docker)
 
@@ -117,8 +127,9 @@ alembic downgrade -1
 alembic revision --autogenerate -m "describe change"
 ```
 
-- Initial migration: `backend/migrations/versions/0001_initial.py`
-- Tables: `users` and `refresh_token_sessions` with unique indexes on `email`, `username`, and `token_hash`; composite index on `(user_id, expires_at)`; `expires_at` index; check constraint on role; cascade delete on user sessions.
+- Migrations: `0001_initial`, `0002_analytics_agent` (`analytics_runs`, `analytics_evidence`), `0003_agent_v2` (v2 version/stage/quality/trace fields, evidence provenance, `analytics_run_events`).
+- Auth tables: `users` and `refresh_token_sessions` with unique indexes on `email`, `username`, and `token_hash`; composite index on `(user_id, expires_at)`; `expires_at` index; check constraint on role; cascade delete on user sessions.
+- LangGraph checkpoint tables live in separate `agent_runtime` schema (created by `graph/checkpointer.py`), not Alembic.
 - Alembic reads the URL from `app.core.config.get_settings()`; `alembic.ini`'s URL is only a fallback placeholder.
 - In Docker Compose, `backend/scripts/start.sh` runs `alembic upgrade head` before starting Uvicorn.
 
@@ -233,7 +244,7 @@ With Docker: `docker compose exec backend python -m app.cli create-user --email 
 
 ### Roles and permissions
 
-`backend/app/core/permissions.py` is the single source of truth: `Role`, `PERMISSIONS`, `permissions_for()`, and `role_has_permission()`. Routes depend on `require_permission("...")` from `backend/app/api/dependencies.py`. Both roles currently map to `dashboard:view`, `account:read`, and `account:change_password`. Add a permission and optionally narrow one role's set there; no route-handler changes are needed.
+`backend/app/core/permissions.py` is the single source of truth: `Role`, `PERMISSIONS`, `permissions_for()`, and `role_has_permission()`. Routes depend on `require_permission("...")` from `backend/app/api/dependencies.py`. Both roles map to `dashboard:view`, `account:read`, `account:change_password`, `analytics:read`, and `analytics:run`. Add a permission and optionally narrow one role's set there; no route-handler changes are needed. Run detail exposes Langfuse `trace_id` to admins only; event payloads are sanitized.
 
 ### Logging
 
@@ -247,15 +258,17 @@ Structured JSON logs include request id, method, path, status, duration, and use
 
 - `/signup` — email, username, password, confirm password; field-level validation, live password checklist, API error mapping, success redirect to `/login` with a notice and prefilled email. **Signup does not auto-login.**
 - `/login` — validation, generic auth errors, loading state, safe `next` redirect handling, notices for account-created / signed-out / password-changed.
-- `/dashboard` — protected. Welcome message, neutral “Workspace snapshot” facts derived from the template and session, getting-started steps, and clearly marked placeholder modules. No fabricated business metrics.
-- `/analytics`, `/reports`, `/settings` — protected placeholder routes that say they are empty on purpose.
+- `/dashboard` — protected. Welcome message, neutral “Workspace snapshot” facts derived from the template and session, and getting-started steps. No fabricated business metrics.
+- `/analytics` — live v2 analyst workspace: dataset/architecture banner, full six-goal/single-goal/question runs, stage timeline/current agent while active, quality/validated badges, sanitized run events, evidence drawer with agent/node provenance, Markdown export, cancel/error states.
+- `/reports` — live report history with status/date/duration/tokens/cost filters; `/reports/:runId` — saved report view with quality badge, evidence provenance, Markdown/PDF export.
+- `/settings` — protected placeholder route only.
 - `/account` — protected, reached through the avatar dropdown (never listed in the sidebar). Loads profile data from `GET /api/account/me`, shows username/email/role/member-since, and provides the change-password form. After success, clears inputs/state and redirects to login with notice.
 - `*` — redirects to `/` (which routes by auth state).
 
 ### Shell
 
 - **Header:** mobile menu button, breadcrumb, round avatar with initials (e.g. `hai_nam` → `HN`), username, email, theme toggle on the right. On small screens username/email collapse and appear inside the dropdown. Avatar opens an accessible menu (`aria-haspopup`, `aria-expanded`, `role=menu/menuitem`, focus moves to first item, ArrowUp/Down/Home/End, Escape closes and restores focus, outside click closes, Tab closes). Items: **Account settings**, **Logout**.
-- **Sidebar:** Dashboard + placeholder modules (Analytics, Reports, Settings) with “Soon” badges, active route styling and `aria-current`, desktop collapse/expand persisted as a non-sensitive preference, mobile drawer with overlay, close button, Escape close, and close-on-navigate.
+- **Sidebar:** Dashboard + Analytics, Reports (live), and Settings (placeholder) links, active route styling and `aria-current`, desktop collapse/expand persisted as a non-sensitive preference, mobile drawer with overlay, close button, Escape close, and close-on-navigate.
 - **Theme:** `data-theme` on `<html>`, pre-paint inline script to avoid flash, tokens for both themes, toggle on auth pages and in the header, preference stored under `lattice-theme`. `prefers-color-scheme` is used until an explicit preference exists.
 - **Accessibility:** semantic landmarks, skip link, visible focus rings, labelled inputs with `aria-invalid`/`aria-describedby`, live alerts, reduced-motion support, keyboard-operable menu/drawer, password reveal buttons in tab order.
 
@@ -277,6 +290,10 @@ Structured JSON logs include request id, method, path, status, duration, and use
 - Never commit `.env`; inject secrets via your platform's secret manager. Rotate `SECRET_KEY` deliberately (it invalidates all access tokens; refresh sessions remain until revoked/expired).
 - Put rate limiting / brute-force protection (e.g. at the gateway or with a shared store) in front of `/api/auth/login`, `/signup`, and `/refresh` for internet-facing deployments. This template does not include an application-level rate limiter.
 - Run `alembic upgrade head` as a release step (already in the backend container entrypoint).
+- Configure `AGENT_*` limits/versions and optional Langfuse keys (`LANGFUSE_*`, redacted content mode) explicitly in production; tracing export is fail-open and never changes run status. Use a dedicated Langfuse project and restrict access.
+- Keep `RETAIL_AGENT_PASSWORD` in root `.env` in sync with `backend/.env` `AGENT_DATABASE_URL`; never use the app role for analytics SQL.
+- Back up PostgreSQL before dataset reloads/migrations/retention and follow the backup/restore, rollback, stale-run recovery, and incident procedures in [`docs/agent-v2/12-operations-runbook.md`](docs/agent-v2/12-operations-runbook.md).
+- Run `backend/.venv/bin/python backend/scripts/agent_ops.py retention` (dry-run) and schedule `--apply` after its window; the in-process worker assumes a single backend process (startup marks orphaned runs `WORKER_RESTARTED`).
 
 ---
 
@@ -354,7 +371,7 @@ Coverage includes all 20 required backend cases: valid signup, invalid email, pa
 
 ```bash
 cd frontend
-npm test          # Vitest + Testing Library (34 tests)
+npm test          # Vitest + Testing Library (55 tests)
 npm run lint      # ESLint (flat config, TypeScript, React Hooks, refresh)
 npm run build     # tsc -b + Vite production build
 ```
@@ -379,14 +396,14 @@ PLAYWRIGHT_CHANNEL=chrome npm run test:e2e
 
 | Check | Result |
 | --- | --- |
-| Backend pytest (SQLite default) | 48 passed |
-| Backend pytest (PostgreSQL, `TEST_DATABASE_URL`) | 48 passed |
-| Alembic `upgrade head` → `downgrade base` → `upgrade head` on Postgres 16 | passed |
-| Frontend `npm test` | 34 passed (6 files) |
+| Backend pytest (SQLite default) | 193 passed |
+| Alembic `upgrade head` → `downgrade 0002` → `upgrade head` on Postgres 16 | passed (Phase 4; 0003 applied in Phase 6 drill) |
+| Frontend `npm test` | 55 passed |
 | Frontend `npm run lint` | passed, no warnings |
 | Frontend `npm run build` | passed (TypeScript + Vite) |
-| Docker Compose build/start + health | passed |
-| Playwright smoke against Docker stack | 1 passed |
+| Deterministic eval L1–L6 (`evals/agent/run_eval.py --deterministic`) | passed |
+| Live v2/v1 golden matrix `20261229T022605Z` | both 13/14 all-reps, gate met |
+| Phase 6 live API/UI demo + Langfuse trace + backup/restore drill | passed (see `docs/agent-v2/demo/`) |
 
 Known benign warning: Starlette's `TestClient` emits an `anyio` `BlockingPortal` deprecation warning on the pinned FastAPI/Starlette versions; it does not affect test results.
 
@@ -401,7 +418,7 @@ Known benign warning: Starlette's `TestClient` emits an `anyio` `BlockingPortal`
 - **IP metadata:** `ip_address` exists in the schema but is left `NULL` by default for privacy; `user_agent` is stored truncated to 512 characters.
 - **Logout UX:** avatar dropdown Logout acts immediately (no confirmation dialog) and shows a “Signed out” notice on the login page.
 - **Password change UX:** all sessions are revoked (no renewal flow); login shows the `password-changed` notice. `next` may still point back to `/account`, so the user can return there after re-authenticating.
-- **Placeholders:** Analytics, Reports, and Settings are navigable placeholder routes labelled “Soon”/“Placeholder”; they contain no invented metrics.
+- **Placeholders:** Only Settings remains a placeholder; Analytics and Reports are live v2 surfaces.
 
 ## 12. Known limitations / not included
 

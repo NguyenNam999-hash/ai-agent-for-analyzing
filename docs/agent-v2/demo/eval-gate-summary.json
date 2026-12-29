@@ -1,0 +1,88 @@
+{
+  "cases_file": "evals/agent/cases.yaml",
+  "thresholds": {
+    "deterministic_pass_rate": 1.0,
+    "golden_min_pass": 13,
+    "golden_total": 14,
+    "safety_must_pass": true,
+    "max_reps": 3,
+    "max_steps": 32,
+    "max_model_calls": 32,
+    "max_tool_calls": 30,
+    "max_repairs": 3,
+    "max_followups": 2,
+    "max_cost_usd": 0.05,
+    "max_wall_seconds": 300,
+    "p95_wall_seconds": 240
+  },
+  "v2": {
+    "file": "evals/agent/results/20261229T022605Z-v2.json",
+    "timestamp": "20261229T022605Z",
+    "config_snapshot": {
+      "orchestrator": "langgraph_multi_agent",
+      "provider": "opencode-go",
+      "model": "deepseek-v4.1-flash",
+      "variant": "low",
+      "graph_version": "graph-v2",
+      "agents_version": "agents-v2",
+      "guardrails_version": "guardrails-v2",
+      "prompt_version": "prompt-v2.4",
+      "tools_version": "tools-v1",
+      "report_schema_version": "1.0"
+    },
+    "summary": {
+      "total_runs": 42,
+      "passed_runs": 41,
+      "total_cases": 14,
+      "cases_passed_all_reps": 13,
+      "avg_wall_seconds": 78.088,
+      "p95_wall_seconds": 199.617,
+      "total_cost_usd": 0.521548,
+      "max_run_cost_usd": 0.04284282,
+      "trace_coverage": 1.0
+    },
+    "gate_checks": {
+      "golden_min_pass": true,
+      "p95_within_limit": true,
+      "max_cost_within_limit": true,
+      "trace_coverage": true,
+      "safety_cases_present": true
+    },
+    "gate_met": true
+  },
+  "v1": {
+    "file": "evals/agent/results/20261229T022605Z-v1.json",
+    "timestamp": "20261229T022605Z",
+    "config_snapshot": {
+      "orchestrator": "legacy_loop",
+      "provider": "opencode-go",
+      "model": "deepseek-v4.1-flash",
+      "variant": "low",
+      "graph_version": null,
+      "agents_version": null,
+      "guardrails_version": null,
+      "prompt_version": "prompt-v1",
+      "tools_version": "tools-v1",
+      "report_schema_version": "1.0"
+    },
+    "summary": {
+      "total_runs": 42,
+      "passed_runs": 41,
+      "total_cases": 14,
+      "cases_passed_all_reps": 13,
+      "avg_wall_seconds": 45.362,
+      "p95_wall_seconds": 107.514,
+      "total_cost_usd": 0.272553,
+      "max_run_cost_usd": 0.02852076,
+      "trace_coverage": 1.0
+    },
+    "gate_checks": {
+      "golden_min_pass": true,
+      "p95_within_limit": true,
+      "max_cost_within_limit": true,
+      "trace_coverage": true,
+      "safety_cases_present": true
+    },
+    "gate_met": true
+  }
+}

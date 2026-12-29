@@ -1,0 +1,93 @@
+{
+  "trace_id": "f96f92ee884a6f0f2b30b0b83607446f",
+  "trace_url": "https://jp.cloud.langfuse.com/project/cmy5zhnlc0061ad0k8tkul2pf/traces/f96f92ee884a6f0f2b30b0b83607446f",
+  "observation_count": 58,
+  "observation_names": [
+    "LangGraph",
+    "RunnableCallable",
+    "analytics.run",
+    "data_analyst",
+    "deterministic_validator",
+    "evidence_gate",
+    "finalize",
+    "guardrail.finalize",
+    "guardrail.input",
+    "guardrail.insight",
+    "guardrail.quality",
+    "guardrail.report",
+    "guardrail.tool_post",
+    "guardrail.tool_pre",
+    "input_guard",
+    "insight_generator",
+    "model.data_analyst",
+    "model.insight_generator",
+    "model.quality_checker",
+    "model.report_generator",
+    "node.data_analyst",
+    "node.deterministic_validator",
+    "node.evidence_gate",
+    "node.finalize",
+    "node.input_guard",
+    "node.insight_generator",
+    "node.quality_checker",
+    "node.renderer",
+    "node.report_generator",
+    "quality_checker",
+    "renderer",
+    "report_generator",
+    "route_after_data_analyst",
+    "route_after_evidence_gate",
+    "route_after_input_guard",
+    "route_after_renderer",
+    "route_after_report",
+    "tool.customer_segments",
+    "tool.detect_anomalies",
+    "tool.market_basket",
+    "tool.product_preferences",
+    "tool.purchase_trends",
+    "tool.seasonal_profile"
+  ],
+  "score_count": 7,
+  "scores": [
+    {
+      "name": "run.cost_usd",
+      "value": 0.02161402,
+      "data_type": "NUMERIC"
+    },
+    {
+      "name": "run.completed",
+      "value": 1.0,
+      "data_type": "NUMERIC"
+    },
+    {
+      "name": "quality_checker.verdict",
+      "value": 1.0,
+      "data_type": "NUMERIC"
+    },
+    {
+      "name": "guardrail.violations",
+      "value": 0.0,
+      "data_type": "NUMERIC"
+    },
+    {
+      "name": "validator.pass",
+      "value": 1.0,
+      "data_type": "NUMERIC"
+    },
+    {
+      "name": "validator.grounding_violations",
+      "value": 0.0,
+      "data_type": "NUMERIC"
+    },
+    {
+      "name": "quality_checker.score",
+      "value": 95.0,
+      "data_type": "NUMERIC"
+    }
+  ],
+  "required_agents_present": true,
+  "secret_leak_categories": [],
+  "cot_artifact_categories": [],
+  "forbidden_keys_found": [],
+  "content_mode": "redacted"
+}

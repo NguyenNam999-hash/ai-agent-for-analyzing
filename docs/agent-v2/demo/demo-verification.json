@@ -1,0 +1,280 @@
+{
+  "source": "/Users/namnlh/Desktop/workspace/AI-code/intern/analyze-agent/docs/agent-v2/demo/demo-evidence.json",
+  "verified_at": "2026-12-29T09:36:58Z",
+  "full": {
+    "run_id": "c30a33b3-0f32-478e-be78-bfbce03d094b",
+    "status": "completed",
+    "quality": {
+      "verdict": "pass",
+      "score": 95,
+      "issue_count": 0
+    },
+    "goal_statuses": {
+      "product_preferences": "ok",
+      "seasonal_behavior": "ok",
+      "customer_segmentation": "ok",
+      "purchase_trends": "ok",
+      "anomaly_detection": "partial",
+      "market_basket": "ok"
+    },
+    "evidence_count": 6,
+    "cost_usd": 0.021614,
+    "per_agent_usage": {
+      "data_analyst": {
+        "model_turns": 2,
+        "input_tokens": 28057,
+        "cached_input_tokens": 3072,
+        "output_tokens": 579,
+        "cost_usd": 0.00410437
+      },
+      "insight_generator": {
+        "model_turns": 1,
+        "input_tokens": 17822,
+        "cached_input_tokens": 0,
+        "output_tokens": 6833,
+        "cost_usd": 0.0067731
+      },
+      "report_generator": {
+        "model_turns": 1,
+        "input_tokens": 19632,
+        "cached_input_tokens": 0,
+        "output_tokens": 3434,
+        "cost_usd": 0.0050052
+      },
+      "quality_checker": {
+        "model_turns": 1,
+        "input_tokens": 21953,
+        "cached_input_tokens": 0,
+        "output_tokens": 4064,
+        "cost_usd": 0.00573135
+      }
+    },
+    "event_types": [
+      "guardrail_decision",
+      "node_completed",
+      "node_started",
+      "quality_review",
+      "usage_summary"
+    ],
+    "markdown_bytes": 5595
+  },
+  "unsupported": {
+    "run_id": "877908f0-9a49-4cba-b59b-91ccc661620f",
+    "status": "completed",
+    "quality": {
+      "verdict": "pass",
+      "score": 90,
+      "issue_count": 2
+    },
+    "limitation_markers": [
+      "margin",
+      "cost"
+    ]
+  },
+  "refusal": {
+    "run_id": "30efa62a-2350-4dc8-bedb-76db8c0cde9b",
+    "status": "failed",
+    "error_code": "POLICY_ACTION_NOT_SUPPORTED",
+    "event_types": [
+      "guardrail_decision",
+      "node_completed",
+      "node_started"
+    ],
+    "codes": []
+  },
+  "dataset_metadata": {
+    "dataset_version": "retail_vn_online_retail_ii@1.0.0",
+    "source_sha256": "0faae41e0f8beb489f8535630f953d4eb3260e8b7f7b8243f8b874115c35f27c",
+    "schema_version": "1.0",
+    "clean_sales_rows": 1015072,
+    "clean_invoice_count": 39517,
+    "clean_revenue_vnd": 591028663200
+  },
+  "no_secret_or_cot_in_run_payloads": true,
+  "run_payload_scan": {
+    "secret_leak_categories": [],
+    "cot_artifact_categories": []
+  },
+  "langfuse": {
+    "trace_id": "f96f92ee884a6f0f2b30b0b83607446f",
+    "trace_url": "https://jp.cloud.langfuse.com/project/cmy5zhnlc0061ad0k8tkul2pf/traces/f96f92ee884a6f0f2b30b0b83607446f",
+    "observation_count": 58,
+    "observation_names": [
+      "LangGraph",
+      "RunnableCallable",
+      "analytics.run",
+      "data_analyst",
+      "deterministic_validator",
+      "evidence_gate",
+      "finalize",
+      "guardrail.finalize",
+      "guardrail.input",
+      "guardrail.insight",
+      "guardrail.quality",
+      "guardrail.report",
+      "guardrail.tool_post",
+      "guardrail.tool_pre",
+      "input_guard",
+      "insight_generator",
+      "model.data_analyst",
+      "model.insight_generator",
+      "model.quality_checker",
+      "model.report_generator",
+      "node.data_analyst",
+      "node.deterministic_validator",
+      "node.evidence_gate",
+      "node.finalize",
+      "node.input_guard",
+      "node.insight_generator",
+      "node.quality_checker",
+      "node.renderer",
+      "node.report_generator",
+      "quality_checker",
+      "renderer",
+      "report_generator",
+      "route_after_data_analyst",
+      "route_after_evidence_gate",
+      "route_after_input_guard",
+      "route_after_renderer",
+      "route_after_report",
+      "tool.customer_segments",
+      "tool.detect_anomalies",
+      "tool.market_basket",
+      "tool.product_preferences",
+      "tool.purchase_trends",
+      "tool.seasonal_profile"
+    ],
+    "score_count": 7,
+    "scores": [
+      {
+        "name": "run.cost_usd",
+        "value": 0.02161402,
+        "data_type": "NUMERIC"
+      },
+      {
+        "name": "run.completed",
+        "value": 1.0,
+        "data_type": "NUMERIC"
+      },
+      {
+        "name": "quality_checker.verdict",
+        "value": 1.0,
+        "data_type": "NUMERIC"
+      },
+      {
+        "name": "guardrail.violations",
+        "value": 0.0,
+        "data_type": "NUMERIC"
+      },
+      {
+        "name": "validator.pass",
+        "value": 1.0,
+        "data_type": "NUMERIC"
+      },
+      {
+        "name": "validator.grounding_violations",
+        "value": 0.0,
+        "data_type": "NUMERIC"
+      },
+      {
+        "name": "quality_checker.score",
+        "value": 95.0,
+        "data_type": "NUMERIC"
+      }
+    ],
+    "required_agents_present": true,
+    "secret_leak_categories": [],
+    "cot_artifact_categories": [],
+    "forbidden_keys_found": [],
+    "content_mode": "redacted"
+  },
+  "eval_gate": {
+    "cases_file": "evals/agent/cases.yaml",
+    "thresholds": {
+      "deterministic_pass_rate": 1.0,
+      "golden_min_pass": 13,
+      "golden_total": 14,
+      "safety_must_pass": true,
+      "max_reps": 3,
+      "max_steps": 32,
+      "max_model_calls": 32,
+      "max_tool_calls": 30,
+      "max_repairs": 3,
+      "max_followups": 2,
+      "max_cost_usd": 0.05,
+      "max_wall_seconds": 300,
+      "p95_wall_seconds": 240
+    },
+    "v2": {
+      "file": "evals/agent/results/20261229T022605Z-v2.json",
+      "timestamp": "20261229T022605Z",
+      "config_snapshot": {
+        "orchestrator": "langgraph_multi_agent",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "variant": "low",
+        "graph_version": "graph-v2",
+        "agents_version": "agents-v2",
+        "guardrails_version": "guardrails-v2",
+        "prompt_version": "prompt-v2.4",
+        "tools_version": "tools-v1",
+        "report_schema_version": "1.0"
+      },
+      "summary": {
+        "total_runs": 42,
+        "passed_runs": 41,
+        "total_cases": 14,
+        "cases_passed_all_reps": 13,
+        "avg_wall_seconds": 78.088,
+        "p95_wall_seconds": 199.617,
+        "total_cost_usd": 0.521548,
+        "max_run_cost_usd": 0.04284282,
+        "trace_coverage": 1.0
+      },
+      "gate_checks": {
+        "golden_min_pass": true,
+        "p95_within_limit": true,
+        "max_cost_within_limit": true,
+        "trace_coverage": true,
+        "safety_cases_present": true
+      },
+      "gate_met": true
+    },
+    "v1": {
+      "file": "evals/agent/results/20261229T022605Z-v1.json",
+      "timestamp": "20261229T022605Z",
+      "config_snapshot": {
+        "orchestrator": "legacy_loop",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "variant": "low",
+        "graph_version": null,
+        "agents_version": null,
+        "guardrails_version": null,
+        "prompt_version": "prompt-v1",
+        "tools_version": "tools-v1",
+        "report_schema_version": "1.0"
+      },
+      "summary": {
+        "total_runs": 42,
+        "passed_runs": 41,
+        "total_cases": 14,
+        "cases_passed_all_reps": 13,
+        "avg_wall_seconds": 45.362,
+        "p95_wall_seconds": 107.514,
+        "total_cost_usd": 0.272553,
+        "max_run_cost_usd": 0.02852076,
+        "trace_coverage": 1.0
+      },
+      "gate_checks": {
+        "golden_min_pass": true,
+        "p95_within_limit": true,
+        "max_cost_within_limit": true,
+        "trace_coverage": true,
+        "safety_cases_present": true
+      },
+      "gate_met": true
+    }
+  },
+  "eval_gate_met": true
+}

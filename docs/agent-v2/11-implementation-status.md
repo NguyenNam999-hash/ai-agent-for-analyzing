@@ -1,16 +1,18 @@
 # 11 — Implementation Status (v2)
 
 Status date: 2026-12-29  
-Scope: **v2 design approved; Phases 0–4 implemented and Phase 5 deterministic harness + final trace-enabled 3-rep live matrix complete — v2 and v1 each pass 13/14 all-reps, safety 3/3, trace 100%, p95/cost gates met; default `langgraph_multi_agent` with verified `legacy_loop` rollback. Variant comparison and Phase 6 hardening/runbook/demo remain.**
+Scope: **v2 design approved; Phases 0–4 implemented; Phase 5 deterministic harness + final trace-enabled 3-rep live matrix complete (v2 and v1 each 13/14 all-reps, safety 3/3, trace 100%, p95/cost gates met); Phase 6 hardening, operations runbook, live API/UI demo, and handoff documentation complete. Default `langgraph_multi_agent`; legacy `legacy_loop` rollback path frozen for the rollback window. Acceptance sign-off pending product-owner review.**
 
-Current runtime: v1 MVP as documented in
+Current runtime: v2 multi-agent runtime (`AGENT_ORCHESTRATOR=langgraph_multi_agent`)
+with deterministic guardrails, LiteLLM gateway, LangGraph checkpointer and
+Langfuse fail-open tracing. Historical v1 baseline:
 [`../agent-v1/09-implementation-status.md`](../agent-v1/09-implementation-status.md).
 
 ## 1. What exists in the workspace
 
-### v1 implemented MVP (current runtime)
+### Historical v1 baseline (frozen; current runtime is v2)
 
-The workspace currently implements v1:
+The original v1 MVP baseline is retained for history and rollback reference:
 
 - `backend/app/analytics_agent/` (flat module):
   - `contracts.py` — tool args + `ReportDocument` 1.0
@@ -35,9 +37,7 @@ live full-run 82 s / $0.0102; golden E2E suite still pending. Phase 0 re-ran
 backend tests on 2026-12-27: **75 passed** in 20.75 s (workspace has two more
 tests than the historical v1 doc).
 
-### v2 design docs (this directory)
-
-All docs written:
+### v2 design/operations docs (this directory)
 
 - `README.md`
 - `01-product-and-scope.md`
@@ -51,12 +51,13 @@ All docs written:
 - `09-evaluation-harness.md`
 - `10-delivery-plan.md`
 - `11-implementation-status.md`
+- `12-operations-runbook.md`
+- `demo/README.md` (Phase 6 live demo evidence)
 
-Phase 1 contracts/guardrails, Phase 2 gateway/tracer/checkpointer, and Phase 3
-LangGraph graph/nodes now exist (see sections 5–7). Service/worker/API wiring,
-migrations, and config changes are not applied yet. Reproducible Phase 0 spike
-scripts are under `scripts/phase0/`; v2 dependencies are pinned in
-`backend/requirements.txt` and installed in `backend/.venv`.
+Phases 0–6 are implemented; current runtime/status is summarized below and in
+§10. Reproducible Phase 0 spike scripts are under `scripts/phase0/`; v2
+dependencies are pinned in `backend/requirements.txt` and installed in
+`backend/.venv`.
 
 ## 2. Current gap: v1 vs v2 target
 
@@ -642,24 +643,142 @@ six insight turns, compact evidence/context and timeout retry classification:
 
 ### 9.4 Remaining
 
-- Optional `high`/`max` variant comparison and rollback-window retirement
-  decision (Phase 6); Phase 6 hardening/runbook/demo.
+- Optional `high`/`max` variant comparison remains manual/optional; `low` is the
+  gated default.
+- Rollback-window retirement of the frozen legacy path: keep frozen until
+  acceptance sign-off/window ends, then remove under a separate change.
 
-## 10. Suggested next steps
+## 10. Phase 6 status (completed 2026-12-29)
 
-1. Run full Phase 5 live golden matrix (3 reps, v2 + v1) in a scheduled window
-   and review failures/gates.
-2. Run variant comparison if desired (`low` baseline is current working default).
-3. Complete Phase 6 hardening, retention/outage drills, runbook and demo.
+### 10.1 Hardening and drills
 
-## 11. Known open items
+- Added `backend/tests/agent/test_hardening.py` (14 tests) covering:
+  - retention settings and `prune_run_events` dry-run/delete terminal-only
+    semantics; `prune_checkpoints(..., dry_run=True)`; two concurrent v2 runs
+    (barrier-forced overlap, isolated evidence/events, <10 s); concurrent
+    Postgres checkpointer threads on one fresh schema with no DDL race/deadlock;
+  - failed-run error redaction and structured `analytics_alert` logs for
+    provider outage/timeout, cost budget, wall timeout, stale recovery and trace
+    failures; Langfuse finish/flush exception fail-open completion; legacy
+    `legacy_loop` run records `prompt_version=prompt-v1` and no v2 versions;
+  - generation/tool/guardrail/score trace emission and per-agent usage
+    persistence (`usage_summary` event + `usage.per_agent` run detail).
+  - real Langfuse tracer failure paths emit structured `TRACE_START_FAILED` /
+    `TRACE_FINISH_FAILED` / `TRACE_FLUSH_FAILED` alerts (tracer swallows errors
+    fail-open internally; alerting is covered by a dedicated test).
+- **Bug found and fixed by the concurrent Postgres drill:** two simultaneous
+  `build_checkpointer` calls on a fresh schema raced `saver.setup()` DDL
+  (`UniqueViolation`/advisory-lock deadlock). Fixed with a process setup lock
+  plus a PostgreSQL advisory lock around schema creation/`setup()` on one
+  connection; `test_postgres_checkpointer_concurrent_threads_no_deadlock` passes
+  against Postgres 16 (not skipped in local verification).
+- **Observability gap found and fixed:** production graph calls did not emit
+  Langfuse generation/tool/quality/validator observations/scores. Added
+  generation emission in `invoke_gateway` (with reasoning stripped/redacted by
+  tracer), tool emission from the service evidence sink, and score emission in
+  the worker finally path; removed duplicate eval-runner generation recording.
+  Live demo trace has 58 observations (node/agent/generation/tool/guardrail) and
+  7 scores.
+- Added `backend/scripts/agent_ops.py` with `retention` (dry-run default,
+  `--apply`), `recover-stale` (dry-run default, `--apply`) and `inspect-run`
+  (sanitized operator view; no prompts/CoT/secrets). Retention defaults:
+  checkpoints 14 days, events 90 days; event pruning only touches terminal runs.
+- Added structured alerts in `analytics_agent/observability/alerts.py`:
+  `analytics_alert` log records with `alert_code` for budget/timeout/provider/
+  guardrail/checkpointer/trace failures (warning codes `COST_BUDGET_WARNING`/
+  `RUN_TIMEOUT_WARNING` at 80% of limits). Failed-run error messages are redacted
+  with configured secret values and patterns; generic worker exceptions log only
+  exception type.
+- Backup/restore drill: `pg_dump -Fc` 20.0 MiB custom archive of `app_db`
+  restored into temporary `phase6_restore_check` database; verified
+  `alembic_version=0003_agent_v2`, `analytics_runs=20`,
+  `analytics_run_events=81`, `users=4`; temp DB and dump removed. Retention
+  dry-run on fresh demo DB reported 0 matched rows (unit tests cover deletion).
+- Security review fixes: failure-error redaction, generic log scrubbing, trace
+  content verification (no secrets/DSNs/CoT; `reasoning_content` stripped), and
+  demo API/DB scan `secret_leak_categories=[]`,
+  `cot_artifact_categories=[]`, `forbidden_keys_found=[]`.
 
-- Full 3-rep golden live matrix and variant comparison are pending; smoke
-  baseline passes representative full, targeted, unsupported, and safety cases.
-- Verify full v1/v2 fact parity across all 14 live cases at 3 reps before final
-  cutover sign-off.
+### 10.2 Operations runbook and configuration
+
+- Added [`12-operations-runbook.md`](12-operations-runbook.md): tracing
+  enable/disable/key rotation, provider/DB key rotation, dataset reload +
+  stats/metadata + eval re-baseline, retention/backup/restore, failed/stale run
+  inspection, version/model/orchestrator rollback, concurrency/lock notes and
+  incident procedure.
+- Updated `backend/.env.example`, backend `.llm.env.example`, root
+  `.env.example`, and `docker-compose.yml` with v2 orchestrator/version/
+  checkpointer/bounds/retention/Langfuse pass-through (`AGENT_RUN_TIMEOUT_SECONDS`
+  default corrected to 300; `RETAIL_AGENT_PASSWORD` documented in root example).
+- Updated `docs/agent-v2/README.md` and root `README.md` to point to v2 status,
+  runbook, demo artifacts, live routes and evaluation commands.
+- Rollback-window decision: **freeze** legacy `harness.py` /
+  `model_gateway.py` (`OpenCodeGoClient`) as the documented `legacy_loop`
+  rollback path; no new features and no deletion while rollback window remains.
+  Removal is a separate post-window change.
+
+### 10.3 Live demo and verification
+
+- Added Playwright demo (`frontend/playwright.demo.config.ts`,
+  `frontend/e2e-demo/analytics-demo.spec.ts`, `npm run demo:analytics`) and
+  verifier (`scripts/demo/verify_demo.py`). Demo ran live through real API/UI in
+  3.0 min with local backend/frontend against Postgres + Langfuse Cloud
+  (`LANGFUSE_ENABLED=true`, `AGENT_TRACE_CONTENT_MODE=redacted`).
+- Evidence: [`demo/README.md`](demo/README.md), screenshots, `full-report.md`,
+  `demo-evidence.json`, `demo-verification.json`, `langfuse-trace-summary.json`,
+  `eval-gate-summary.json`.
+- Full run `c30a33b3-0f32-478e-be78-bfbce03d094b`: completed, quality `pass`
+  score 95, 6 evidence rows all `agent_name/node_name=data_analyst`, 5 goals
+  `ok` + anomaly `partial` with explicit cost/margin/fraud confirmation limits,
+  cost `$0.021614`, Markdown export 5,595 bytes, stage timeline/current agent
+  captured, report history/detail captured.
+- Unsupported margin question `877908f0-9a49-4cba-b59b-91ccc661620f`:
+  completed, quality score 90, margin/cost unavailable stated.
+- Refusal `30efa62a-2350-4dc8-bedb-76db8c0cde9b`: failed
+  `POLICY_ACTION_NOT_SUPPORTED`, 0 evidence, guardrail event visible, dataset
+  metadata digest/counts still match frozen baseline.
+- Langfuse trace `f96f92ee884a6f0f2b30b0b83607446f`: 58 observations
+  (model spans for all four agents, node/tool/guardrail spans), 7 scores;
+  secret/CoT scan clean. Full trace URL/summary in demo docs.
+- Evaluation gate summary written from final matrix `20261229T022605Z`: v2 and
+  v1 each `gate_met=true` (13/14 all-reps, p95 within 240 s, max cost ≤$0.05,
+  trace 100%, safety pass).
+- Final baseline (verified 2026-12-29): `cd backend && .venv/bin/python -m pytest -q`
+  → **193 passed**; `cd frontend && npm test` → **55 passed**; `npm run lint`
+  and `npm run build` clean; `evals/agent/run_eval.py --validate` valid and
+  `--deterministic` → `L1=PASS L2=PASS L3=PASS L4=PASS L5=PASS L6=PASS`;
+  Playwright auth smoke 1 passed; Phase 6 Playwright analytics demo 1 passed.
+
+### 10.4 Acceptance status
+
+Phase 6 exit criteria met except human product-owner acceptance sign-off:
+
+- Runbook complete and drills recorded.
+- Budget/timeout/limit behavior verified; no unvalidated draft can complete
+  (validator/finalize gate retained).
+- Security review fixes and live trace/API/DB scans recorded.
+- Demo evidence and evaluation gate summary ready for review; **sign-off
+  pending product owner**.
+
+## 11. Suggested next steps
+
+1. Review demo/runbook evidence and record product-owner acceptance sign-off.
+2. After rollback window/acceptance, remove or archive frozen legacy
+   `harness.py`/`model_gateway.py` under a separate versioned change.
+3. Optional `high`/`max` variant comparison using the stored matrix/harness.
+4. Optional self-hosted Langfuse deployment/sizing review; cloud/external
+   endpoint remains the baseline.
+
+## 12. Known open items
+
+- Acceptance sign-off not yet signed (demo complete, reviewer decision pending).
+- Variant comparison (`high`/`max`) remains optional/manual and not evaluated;
+  `low` is the gated default.
 - Self-hosted Langfuse deployment is documented as an option, not provisioned
   by the default compose; cloud/external endpoint is the baseline assumption.
-- Automatic resume from LangGraph checkpoints after restart is reserved
-  (`AGENT_RESUME_ON_RESTART=false`); v2 default retains v1
-  `WORKER_RESTARTED` recovery behavior until idempotency tests exist.
+- Automatic resume from LangGraph checkpoints after restart is reserved; v2
+  retains explicit `WORKER_RESTARTED` recovery until idempotency tests exist.
+- One demo full-run goal (`anomaly_detection`) was `partial` with explicit
+  no-cost/margin/fraud-confirmation limitations; report still passed quality
+  (95) and deterministic validation.
+- Legacy rollback files remain frozen in-tree until rollback-window retirement.

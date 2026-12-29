@@ -25,6 +25,7 @@ DEFAULT_BUDGET: dict[str, Any] = {
     "cost_usd": 0.0,
     "started_at": None,
     "agent_turn_counts": {},
+    "per_agent_usage": {},
     "repair_count": 0,
     "schema_retry_count": 0,
     "followup_count": 0,
@@ -80,7 +81,11 @@ def copy_budget(state: Any) -> dict[str, Any]:
     return budget
 
 
-def apply_usage(budget: dict[str, Any], response: Any) -> None:
+def apply_usage(
+    budget: dict[str, Any],
+    response: Any,
+    agent: str | None = None,
+) -> None:
     usage = _get(response, "usage", None)
     if usage is None:
         return
@@ -92,6 +97,23 @@ def apply_usage(budget: dict[str, Any], response: Any) -> None:
     budget["cached_input_tokens"] = int(budget.get("cached_input_tokens", 0) or 0) + cached_input_tokens
     budget["output_tokens"] = int(budget.get("output_tokens", 0) or 0) + output_tokens
     budget["cost_usd"] = round(float(budget.get("cost_usd", 0.0) or 0.0) + cost_usd, 8)
+    if agent:
+        per_agent = budget.setdefault("per_agent_usage", {})
+        entry = per_agent.setdefault(
+            agent,
+            {
+                "model_turns": 0,
+                "input_tokens": 0,
+                "cached_input_tokens": 0,
+                "output_tokens": 0,
+                "cost_usd": 0.0,
+            },
+        )
+        entry["model_turns"] = int(entry.get("model_turns", 0) or 0) + 1
+        entry["input_tokens"] = int(entry.get("input_tokens", 0) or 0) + input_tokens
+        entry["cached_input_tokens"] = int(entry.get("cached_input_tokens", 0) or 0) + cached_input_tokens
+        entry["output_tokens"] = int(entry.get("output_tokens", 0) or 0) + output_tokens
+        entry["cost_usd"] = round(float(entry.get("cost_usd", 0.0) or 0.0) + cost_usd, 8)
 
 
 def guardrail_context(
@@ -143,9 +165,53 @@ def invoke_gateway(
     except RunFailure:
         raise
     budget["model_turns"] = int(budget.get("model_turns", 0) or 0) + 1
-    apply_usage(budget, response)
+    apply_usage(budget, response, agent)
+    _record_generation(deps, state, agent, request, response)
     deps.runtime.check_limits({**dict(state), "budget": budget}, agent, agent)
     return response, request
+
+
+def _record_generation(
+    deps: NodeDeps,
+    state: Any,
+    agent: str,
+    request: ModelRequest,
+    response: ModelResponse,
+) -> None:
+    tracer = getattr(deps.runtime.hooks, "tracer", None)
+    context = getattr(deps.runtime.hooks, "trace_context", None)
+    recorder = getattr(tracer, "record_generation", None)
+    if tracer is None or context is None or not callable(recorder):
+        return
+    config = deps.config_for(agent)
+    tool_names = [
+        str(_get(call, "name", "") or "")
+        for call in (_get(response, "tool_calls", None) or [])
+    ]
+    usage = _get(response, "usage", None)
+    cost_usd = _get(usage, "cost_usd", None)
+    try:
+        recorder(
+            context,
+            f"model.{agent}",
+            model=_get(response, "model_id", None) or config.model_id,
+            input={"messages": request.messages},
+            output={
+                "content": _get(response, "content", None),
+                "tool_calls": tool_names,
+            },
+            usage=usage,
+            cost_usd=float(cost_usd) if cost_usd is not None else None,
+            metadata={
+                "agent": agent,
+                "provider": _get(response, "provider", None) or config.provider,
+                "variant": _get(response, "variant", None) or config.variant,
+                "finish_reason": _get(response, "finish_reason", None),
+                "node": _get(state, "current_node", None),
+            },
+        )
+    except Exception:
+        pass
 
 
 def parse_structured(response: Any) -> Any:

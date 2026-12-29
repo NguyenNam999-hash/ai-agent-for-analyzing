@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import re
+import threading
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 CHECKPOINTER_ERROR = "CHECKPOINTER_ERROR"
 _SCHEMA_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_SETUP_ADVISORY_LOCK_KEY = 727401337
+_SETUP_LOCK = threading.Lock()
 
 
 class CheckpointerError(Exception):
@@ -43,6 +46,29 @@ def _setting(settings: Any, name: str, default: Any = None) -> Any:
     return getattr(settings, name, default)
 
 
+def _acquire_setup_lock(conn: Any) -> bool:
+    cur = conn.execute("SELECT pg_advisory_lock(%s)", (_SETUP_ADVISORY_LOCK_KEY,))
+    try:
+        cur.fetchone()
+    except Exception:
+        pass
+    return True
+
+
+def _release_setup_lock(conn: Any, locked: bool) -> None:
+    if not locked:
+        return
+    try:
+        cur = conn.execute("SELECT pg_advisory_unlock(%s)", (_SETUP_ADVISORY_LOCK_KEY,))
+        cur.fetchone()
+    except Exception:
+        pass
+
+
+def _ensure_schema_on_connection(conn: Any, schema: str) -> None:
+    conn.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
+
+
 def ensure_agent_runtime_schema(
     dsn: str | None = None,
     *,
@@ -50,7 +76,18 @@ def ensure_agent_runtime_schema(
     connection: Any | None = None,
 ) -> None:
     schema = _validate_schema(schema)
+    with _SETUP_LOCK:
+        return _ensure_agent_runtime_schema_locked(dsn, schema=schema, connection=connection)
+
+
+def _ensure_agent_runtime_schema_locked(
+    dsn: str | None,
+    *,
+    schema: str,
+    connection: Any | None,
+) -> None:
     created = None
+    locked = False
     try:
         if connection is not None:
             conn = connection
@@ -65,12 +102,15 @@ def ensure_agent_runtime_schema(
                 connect_timeout=3,
             )
             created = conn
-        conn.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
+        locked = _acquire_setup_lock(conn)
+        _ensure_schema_on_connection(conn, schema)
     except CheckpointerError:
         raise
     except Exception as exc:
         raise CheckpointerError(CHECKPOINTER_ERROR, "Could not ensure agent_runtime schema.") from exc
     finally:
+        if locked:
+            _release_setup_lock(conn, locked)
         if created is not None:
             try:
                 created.close()
@@ -94,29 +134,46 @@ def build_checkpointer(
         raise CheckpointerError(CHECKPOINTER_ERROR, "Unsupported checkpointer mode.")
     schema = _validate_schema(schema)
     raw_dsn = dsn or _setting(settings, "database_url", None)
+    with _SETUP_LOCK:
+        return _build_postgres_checkpointer_locked(
+            raw_dsn,
+            schema=schema,
+            connection=connection,
+        )
+
+
+def _build_postgres_checkpointer_locked(
+    raw_dsn: str | None,
+    *,
+    schema: str,
+    connection: Any | None,
+) -> Any:
     created = None
+    locked = False
     try:
         if connection is not None:
-            ensure_agent_runtime_schema(schema=schema, connection=connection)
             conn = connection
         else:
             if raw_dsn is None:
                 raise CheckpointerError(CHECKPOINTER_ERROR, "Checkpointer database DSN is not configured.")
             normalized = _normalize_dsn(raw_dsn)
-            ensure_agent_runtime_schema(normalized, schema=schema)
             import psycopg
 
             conn = psycopg.connect(
                 normalized,
                 autocommit=True,
-                options=f"-c search_path={schema},public",
                 connect_timeout=3,
             )
             created = conn
+        locked = _acquire_setup_lock(conn)
+        _ensure_schema_on_connection(conn, schema)
+        conn.execute(f'SET search_path TO "{schema}", public')
         from langgraph.checkpoint.postgres import PostgresSaver
 
         saver = PostgresSaver(conn)
         saver.setup()
+        _release_setup_lock(conn, locked)
+        locked = False
         return saver
     except CheckpointerError:
         if created is not None:
@@ -132,7 +189,9 @@ def build_checkpointer(
             except Exception:
                 pass
         raise CheckpointerError(CHECKPOINTER_ERROR, "Could not initialize checkpointer.") from exc
-
+    finally:
+        if locked:
+            _release_setup_lock(conn, locked)
 
 def prune_checkpoints(
     days: int | float,
@@ -141,6 +200,7 @@ def prune_checkpoints(
     schema: str = "agent_runtime",
     connection: Any | None = None,
     now: datetime | None = None,
+    dry_run: bool = False,
 ) -> int:
     schema = _validate_schema(schema)
     try:
@@ -175,6 +235,8 @@ def prune_checkpoints(
             (cutoff,),
         ).fetchall()
         thread_ids = [row[0] for row in rows]
+        if dry_run:
+            return len(thread_ids)
         if thread_ids:
             for table in ("checkpoint_writes", "checkpoint_blobs", "checkpoints"):
                 conn.execute(

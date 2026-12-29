@@ -1,4 +1,8 @@
-"""OpenCode Go / DeepSeek chat-completions adapter with tool calling."""
+"""Frozen v1 OpenCode Go / DeepSeek chat-completions adapter with tool calling.
+
+Used only by `AGENT_ORCHESTRATOR=legacy_loop` rollback runs; v2 model calls
+go through `gateway/litellm_gateway.py`.
+"""
 
 from __future__ import annotations
 

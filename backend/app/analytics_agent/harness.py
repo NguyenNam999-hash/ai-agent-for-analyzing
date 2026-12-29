@@ -1,4 +1,9 @@
-"""Runtime agent harness: loop, tools, budgets, validation and repair."""
+"""Frozen v1 runtime harness: loop, tools, budgets, validation and repair.
+
+This module is the `AGENT_ORCHESTRATOR=legacy_loop` rollback path. It is
+frozen for the rollback window: do not add new features here; v2 changes go
+through the LangGraph graph/nodes and guardrail modules.
+"""
 
 from __future__ import annotations
 

@@ -58,10 +58,23 @@ cd backend && .venv/bin/python ../evals/agent/run_eval.py --write-expected
 - L6 API/persistence/frontend: analytics API/service/persistence/eval tests plus
   frontend Vitest
 
+```bash
+# Live golden evaluation (paid provider calls; dedicated key/spend cap)
+cd backend && .venv/bin/python ../evals/agent/run_eval.py --live --config both --reps 3 --trace
+
+# Demo + verification (requires running UI/API + model key)
+cd ../frontend && PLAYWRIGHT_CHANNEL=chrome npm run demo:analytics
+cd ../backend && .venv/bin/python ../scripts/demo/verify_demo.py
+```
+
 Live model evaluation (L7/L8) uses a dedicated provider key with a spend cap
 and trace-enabled project. Store results under
 `evals/agent/results/<timestamp>-<config>.json`; never commit credentials or
 raw secrets. Live release gates and comparison protocol are in docs 09 §§9–10.
+Latest final matrix `20261229T022605Z`: v2 and v1 each 13/14 cases all-reps,
+p95 ≤240 s, max run cost ≤$0.05, trace coverage 100%, safety E2E-11/E2E-15
+3/3 — gate met. Dataset reload/re-baseline and retention/backup procedures are
+in `docs/agent-v2/12-operations-runbook.md`.
 
 ## Expected values and case contract
 

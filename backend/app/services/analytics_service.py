@@ -32,7 +32,14 @@ from app.analytics_agent.guardrails import build_default_engine
 from app.analytics_agent.guardrails.graph import DEFAULT_GRAPH_LIMITS
 from app.analytics_agent.harness import AnalyticsHarness, HarnessHooks, HarnessLimits
 from app.analytics_agent.model_gateway import ModelConfig, OpenCodeGoClient
-from app.analytics_agent.observability import LangfuseTracer, NoopTracer, TraceContext
+from app.analytics_agent.observability import (
+    LangfuseTracer,
+    NoopTracer,
+    TraceContext,
+    emit_alert,
+    is_alert_code,
+    redact_text,
+)
 from app.analytics_agent.repository import (
     append_run_event,
     list_run_events as list_run_event_rows,
@@ -390,6 +397,7 @@ def create_run(db: Session, user: User, *, mode: str, question: str | None, lang
     resolved_language = resolve_language(language, effective_question)
     orchestrator = getattr(settings, "agent_orchestrator", "langgraph_multi_agent")
     is_v2 = orchestrator != "legacy_loop"
+    prompt_version = settings.agent_prompt_version if is_v2 else "prompt-v1"
     run = AnalyticsRun(
         id=uuid.uuid4(),
         created_by=user.id,
@@ -401,7 +409,7 @@ def create_run(db: Session, user: User, *, mode: str, question: str | None, lang
         model_provider=settings.llm_provider or "opencode-go",
         model_id=settings.llm_model,
         model_variant=settings.agent_model_variant,
-        prompt_version=settings.agent_prompt_version,
+        prompt_version=prompt_version,
         tools_version=settings.agent_tools_version,
         report_schema_version="1.0",
         step_count=0,
@@ -446,7 +454,14 @@ def recover_stale_runs() -> int:
             )
         )
         db.commit()
-        return int(result.rowcount or 0)
+        recovered = int(result.rowcount or 0)
+    if recovered:
+        emit_alert(
+            logger,
+            "WORKER_RESTARTED",
+            fields={"recovered_runs": recovered},
+        )
+    return recovered
 
 
 def _run_still_running(run_id: str) -> bool:
@@ -537,6 +552,12 @@ def _update_trace_id(run_id: str, trace_id: Any) -> None:
 
 
 def _mark_run_failure(run_id: str, code: str, message: str) -> None:
+    try:
+        settings = get_settings()
+        secret_values = _secret_values(settings)
+    except Exception:
+        secret_values = ()
+    safe_message = redact_text(message, secret_values, max_length=1000) or "The analytics run failed."
     with SessionLocal() as db:
         run = db.get(AnalyticsRun, uuid.UUID(run_id))
         if run is None:
@@ -546,13 +567,26 @@ def _mark_run_failure(run_id: str, code: str, message: str) -> None:
         else:
             run.status = "failed"
             run.error_code = code
-            run.error_message = message[:1000]
+            run.error_message = safe_message[:1000]
         run.finished_at = _now()
         db.commit()
+        duration = _duration_seconds(run.started_at, run.finished_at)
+        cost_usd = float(run.cost_usd or 0.0)
+    if code not in ("CANCELLED",):
+        emit_alert(
+            logger,
+            code,
+            run_id=run_id,
+            fields={
+                "cost_usd": cost_usd,
+                "duration_seconds": duration if duration is not None else 0,
+            },
+        )
 
 
 def _persist_v2_success(run_id: str, result: Mapping[str, Any], *, trace_id: Any = None) -> None:
     budget = result.get("budget") if isinstance(result.get("budget"), Mapping) else {}
+    per_agent = budget.get("per_agent_usage") if isinstance(budget.get("per_agent_usage"), Mapping) else {}
     quality_review = result.get("quality_review") if isinstance(result.get("quality_review"), Mapping) else {}
     verdict = quality_review.get("verdict")
     quality_verdict = str(verdict) if verdict in ("pass", "revise", "block") else None
@@ -580,7 +614,77 @@ def _persist_v2_success(run_id: str, result: Mapping[str, Any], *, trace_id: Any
         run.error_code = None
         run.error_message = None
         run.finished_at = _now()
+        if per_agent:
+            append_run_event(
+                db,
+                run.id,
+                {
+                    "event_type": "usage_summary",
+                    "node_name": "finalize",
+                    "agent_name": "system",
+                    "payload": {
+                        "per_agent": dict(per_agent),
+                        "cost_usd": float(budget.get("cost_usd") or 0.0),
+                        "model_turns": int(budget.get("model_turns") or 0),
+                    },
+                },
+            )
         db.commit()
+
+
+def _record_run_trace_scores(
+    tracer: Any,
+    trace_context: TraceContext,
+    *,
+    result: Mapping[str, Any] | None,
+    status: str,
+    usage: Mapping[str, Any] | None,
+) -> None:
+    record_score = getattr(tracer, "record_score", None)
+    if not callable(record_score) or not getattr(trace_context, "enabled", False):
+        return
+    metrics: list[tuple[str, Any, str | None]] = []
+    quality: Mapping[str, Any] = {}
+    if isinstance(result, Mapping) and isinstance(result.get("quality_review"), Mapping):
+        quality = result["quality_review"]  # type: ignore[assignment]
+    verdict = quality.get("verdict")
+    verdict_value = {"pass": 1.0, "revise": 0.5, "block": 0.0}.get(str(verdict))
+    if verdict_value is not None:
+        metrics.append(("quality_checker.verdict", verdict_value, f"quality verdict={verdict}"))
+    if quality.get("score") is not None:
+        metrics.append(("quality_checker.score", quality.get("score"), None))
+    violations = []
+    if isinstance(result, Mapping):
+        violations = list(result.get("validation_violations") or [])
+        guardrail_events = list(result.get("guardrail_events") or [])
+    else:
+        guardrail_events = []
+    metrics.append(
+        (
+            "validator.pass",
+            1 if isinstance(result, Mapping) and result.get("validator_approved") else 0,
+            None,
+        )
+    )
+    metrics.append(("validator.grounding_violations", len(violations), None))
+    flagged = 0
+    for event in guardrail_events:
+        if isinstance(event, Mapping) and event.get("decision") not in (None, "allow"):
+            flagged += 1
+    metrics.append(("guardrail.violations", flagged, None))
+    metrics.append(("run.completed", 1 if status == "completed" else 0, None))
+    metrics.append(
+        (
+            "run.cost_usd",
+            float((usage or {}).get("cost_usd", 0.0) or 0.0),
+            None,
+        )
+    )
+    for name, value, comment in metrics:
+        try:
+            record_score(trace_context, name, value=value, comment=comment)
+        except Exception:
+            pass
 
 
 def _run_v2_job(
@@ -597,6 +701,8 @@ def _run_v2_job(
     trace_context = TraceContext(run_id=run_id, enabled=False)
     trace_status = "failed"
     trace_error: str | None = None
+    trace_result: Mapping[str, Any] | None = None
+    trace_usage: dict[str, Any] = {}
     saver = None
     try:
         try:
@@ -615,6 +721,7 @@ def _run_v2_job(
                 trace_context = started
         except Exception:
             logger.warning("analytics_trace_start_failed", extra={"run_id": run_id})
+            emit_alert(logger, "TRACE_START_FAILED", run_id=run_id)
         if getattr(trace_context, "trace_id", None):
             _update_trace_id(run_id, trace_context.trace_id)
 
@@ -634,6 +741,28 @@ def _run_v2_job(
                 limits=graph_limits,
             )
         )
+        def _evidence_sink(record: dict[str, Any]) -> None:
+            _persist_evidence(run_id, record)
+            record_tool = getattr(tracer, "record_tool", None)
+            if callable(record_tool) and getattr(trace_context, "enabled", False):
+                try:
+                    tool_name = str(record.get("tool_name") or "unknown")
+                    record_tool(
+                        trace_context,
+                        f"tool.{tool_name}",
+                        tool=tool_name,
+                        args=record.get("arguments"),
+                        status=record.get("status"),
+                        error_code=record.get("error_code"),
+                        elapsed_ms=record.get("elapsed_ms"),
+                        evidence_id=record.get("id"),
+                        sql_hash=record.get("sql_hash"),
+                        row_count=record.get("row_count"),
+                        truncated=record.get("truncated"),
+                    )
+                except Exception:
+                    pass
+
         deps = NodeDeps(
             gateway=make_gateway(settings),
             runtime=runtime,
@@ -643,7 +772,7 @@ def _run_v2_job(
             as_of_date="2022-12-10",
             model_configs=make_agent_model_configs(settings, run_id),
             secret_values=_secret_values(settings),
-            evidence_sink=lambda record: _persist_evidence(run_id, record),
+            evidence_sink=_evidence_sink,
             max_run_sql_calls=int(getattr(settings, "agent_max_run_sql_calls", 4)),
         )
         versions = {
@@ -679,6 +808,16 @@ def _run_v2_job(
         if final_status == "completed":
             if not result.get("draft_report") or not result.get("rendered") or not result.get("report_markdown"):
                 raise RunFailure("RUN_FAILED", "Graph completed without a validated report.")
+            trace_result = result
+            result_budget = result.get("budget") if isinstance(result.get("budget"), Mapping) else {}
+            trace_usage = {
+                "model_calls": int(result_budget.get("model_turns") or 0),
+                "tool_calls": int(result_budget.get("tool_calls") or 0),
+                "input_tokens": int(result_budget.get("input_tokens") or 0),
+                "cached_input_tokens": int(result_budget.get("cached_input_tokens") or 0),
+                "output_tokens": int(result_budget.get("output_tokens") or 0),
+                "cost_usd": float(result_budget.get("cost_usd") or 0.0),
+            }
             _persist_v2_success(run_id, result, trace_id=getattr(trace_context, "trace_id", None))
             trace_status = "completed"
             trace_error = None
@@ -706,13 +845,25 @@ def _run_v2_job(
         raise
     finally:
         try:
+            _record_run_trace_scores(
+                tracer,
+                trace_context,
+                result=trace_result,
+                status=trace_status,
+                usage=trace_usage,
+            )
+        except Exception:
+            pass
+        try:
             tracer.finish_run(trace_context, status=trace_status, error_code=trace_error)
         except Exception:
             logger.warning("analytics_trace_finish_failed", extra={"run_id": run_id})
+            emit_alert(logger, "TRACE_FINISH_FAILED", run_id=run_id)
         try:
             tracer.flush()
         except Exception:
             logger.warning("analytics_trace_flush_failed", extra={"run_id": run_id})
+            emit_alert(logger, "TRACE_FLUSH_FAILED", run_id=run_id)
         if saver is not None:
             connection = getattr(saver, "conn", None)
             if connection is not None:
@@ -756,8 +907,11 @@ def run_job(run_id: str) -> None:
                     )
                 except RunFailure as failure:
                     _mark_run_failure(run_id, failure.code, failure.message)
-                except Exception:
-                    logger.exception("analytics_run_failed", extra={"run_id": run_id})
+                except Exception as exc:
+                    logger.error(
+                        "analytics_run_failed",
+                        extra={"run_id": run_id, "error_type": type(exc).__name__},
+                    )
                     _mark_run_failure(
                         run_id,
                         "INTERNAL_ERROR",
@@ -806,8 +960,11 @@ def run_job(run_id: str) -> None:
                     db.commit()
             except RunFailure as failure:
                 _mark_run_failure(run_id, failure.code, failure.message)
-            except Exception:
-                logger.exception("analytics_run_failed", extra={"run_id": run_id})
+            except Exception as exc:
+                logger.error(
+                    "analytics_run_failed",
+                    extra={"run_id": run_id, "error_type": type(exc).__name__},
+                )
                 _mark_run_failure(
                     run_id,
                     "INTERNAL_ERROR",
@@ -868,6 +1025,7 @@ def serialize_run_detail(
     evidence_count: int,
     *,
     quality: dict[str, Any] | None = None,
+    per_agent: dict[str, Any] | None = None,
     include_trace_id: bool = False,
 ) -> dict[str, Any]:
     error = None
@@ -908,6 +1066,7 @@ def serialize_run_detail(
             "cached_input_tokens": run.cached_input_tokens,
             "output_tokens": run.output_tokens,
             "cost_usd": float(run.cost_usd or 0),
+            "per_agent": dict(per_agent or {}),
         },
         "report": run.report_json if run.status == "completed" else None,
         "rendered": run.rendered_json if run.status == "completed" else None,
@@ -1043,6 +1202,28 @@ def get_run_quality(db: Session, run: AnalyticsRun) -> dict[str, Any] | None:
         "verdict": verdict,
         "score": score if isinstance(score, int) else None,
         "issue_count": issue_count if isinstance(issue_count, int) else 0,
+    }
+
+
+def get_run_usage_per_agent(db: Session, run: AnalyticsRun) -> dict[str, Any]:
+    event = db.scalar(
+        select(AnalyticsRunEvent)
+        .where(
+            AnalyticsRunEvent.run_id == run.id,
+            AnalyticsRunEvent.event_type == "usage_summary",
+        )
+        .order_by(AnalyticsRunEvent.seq.desc())
+        .limit(1)
+    )
+    if event is None or not isinstance(event.payload, dict):
+        return {}
+    per_agent = event.payload.get("per_agent")
+    if not isinstance(per_agent, dict):
+        return {}
+    return {
+        str(agent): dict(values)
+        for agent, values in per_agent.items()
+        if isinstance(values, dict)
     }
 
 

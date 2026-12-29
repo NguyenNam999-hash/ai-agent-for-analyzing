@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import threading
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from .alerts import emit_alert
 from .redaction import ContentMode, sanitize_payload
+
+logger = logging.getLogger("app.analytics")
 
 
 @dataclass
@@ -238,7 +242,8 @@ class LangfuseTracer:
             ctx.trace_id = str(trace_id) if trace_id else None
             ctx.enabled = True
             return ctx
-        except Exception:
+        except Exception as exc:
+            emit_alert(logger, "TRACE_START_FAILED", fields={"error_type": type(exc).__name__})
             try:
                 if ctx._root_cm is not None:
                     ctx._root_cm.__exit__(None, None, None)
@@ -348,8 +353,8 @@ class LangfuseTracer:
                 clean_meta = self._clean_metadata(update_meta)
                 if clean_meta:
                     self.client.update_current_span(metadata=clean_meta)
-        except Exception:
-            pass
+        except Exception as exc:
+            emit_alert(logger, "TRACE_FINISH_FAILED", fields={"error_type": type(exc).__name__})
         finally:
             for attribute in ("_root_cm", "_propagate_cm"):
                 cm = getattr(ctx, attribute, None)
@@ -550,8 +555,8 @@ class LangfuseTracer:
         def _flush() -> None:
             try:
                 client.flush()
-            except Exception:
-                pass
+            except Exception as exc:
+                emit_alert(logger, "TRACE_FLUSH_FAILED", fields={"error_type": type(exc).__name__})
 
         thread = threading.Thread(target=_flush, daemon=True, name="langfuse-flush")
         thread.start()

@@ -1,13 +1,16 @@
 # AI Purchasing-Behavior Analyst — v2 Design Docs
 
-Status: **v2 design baseline; not implemented yet**. The implemented MVP and its
-runtime deltas are documented in
+Status: **v2 implemented and default (`langgraph_multi_agent`); Phases 0–6
+complete through hardening, runbook, live demo, and handoff.** See
+[`11-implementation-status.md`](11-implementation-status.md) and the operator
+runbook [`12-operations-runbook.md`](12-operations-runbook.md). The frozen v1
+baseline remains documented in
 [`../agent-v1/09-implementation-status.md`](../agent-v1/09-implementation-status.md).  
-Target dataset: `retail_vn_online_retail_ii@1.0.0` — loaded in PostgreSQL schema
+Dataset: `retail_vn_online_retail_ii@1.0.0` — loaded in PostgreSQL schema
 `retail_vn`  
 Primary model: `opencode-go/deepseek-v4.1-flash` — display name **DeepSeek V4.1
 Flash 1214**; default variant `low`  
-Last updated: 2026-12-27
+Last updated: 2026-12-29
 
 v2 upgrades the implemented single-loop agent into a bounded multi-agent system.
 It introduces:
@@ -89,26 +92,24 @@ guardrails and the report validator.
 | UI | Existing `/analytics`, `/reports`, `/reports/:runId`; additive stage/agent progress and evidence provenance |
 | Evaluation | v1 golden suite carried forward plus guardrail, agent-boundary, graph, LiteLLM, and Langfuse trace checks |
 
-## What is already true in the workspace
+## Current workspace state
 
-The v1 implementation documented in
-[`../agent-v1/09-implementation-status.md`](../agent-v1/09-implementation-status.md)
-remains the current runtime baseline:
-
-- Backend has a flat `backend/app/analytics_agent/` module with a single
-  `AnalyticsHarness` loop, `OpenCodeGoClient` (raw `httpx`), SQL executor,
-  validator, renderer, curated tools, prompts, and contracts.
-- PostgreSQL has the read-only `retail_agent_ro` role, dataset metadata, basket
-  stats, and public `analytics_runs` / `analytics_evidence` tables.
-- `/analytics`, `/reports`, and `/reports/:runId` are live.
-- There is no LangGraph, LiteLLM, Langfuse, or dedicated guardrail engine yet.
-- Guardrails exist as distributed checks in `sql_executor.py`, `validator.py`,
-  Pydantic contracts, and harness budget checks.
-- The full golden evaluation suite is still pending from v1.
-
-v2 keeps the proven tool definitions, SQL policy, report contract, API routes,
-and UI surfaces. It replaces the orchestration, model-gateway, guardrail, and
-observability layers and extends persistence and evaluation.
+- v2 is implemented in `backend/app/analytics_agent/` (`graph/`, `gateway/`,
+  `guardrails/`, `observability/` plus contracts/validator/renderer) and wired
+  through `analytics_service.py`, migration `0003_agent_v2`, additive API fields
+  and `/events`, and the frontend stage/quality/provenance UI.
+- PostgreSQL has read-only `retail_agent_ro`, dataset metadata/stats, public
+  `analytics_runs`/`analytics_evidence`/`analytics_run_events`, and
+  `agent_runtime` checkpoints.
+- `/analytics`, `/reports`, and `/reports/:runId` are live; `/settings` remains
+  the only placeholder.
+- The frozen legacy `legacy_loop` path (`harness.py`/`model_gateway.py`) remains
+  as a documented rollback window path.
+- Evaluation harness `evals/agent/` has deterministic L1–L6, golden cases,
+  stored trace-enabled 3-rep matrices, and a passing v2/v1 gate baseline.
+- Phase 6 runbook, retention/ops CLI, hardening/alerts, live demo artifacts, and
+  final test baseline are recorded in `11-implementation-status.md` §10 and
+  `12-operations-runbook.md`.
 
 ## Document map
 
@@ -124,7 +125,8 @@ observability layers and extends persistence and evaluation.
 | [08-api-and-ui.md](08-api-and-ui.md) | API deltas, persistence migration, run stages/events, UI updates, permissions |
 | [09-evaluation-harness.md](09-evaluation-harness.md) | v2 test layers, golden cases, graders, metrics, release gates, model comparison |
 | [10-delivery-plan.md](10-delivery-plan.md) | Phased migration from v1, acceptance checklist, risks, rollback |
-| [11-implementation-status.md](11-implementation-status.md) | v2 status (design only), current-code gap analysis, next actions |
+| [11-implementation-status.md](11-implementation-status.md) | v2 implementation status, phase evidence, final baseline, open items |
+| [12-operations-runbook.md](12-operations-runbook.md) | Operator procedures: tracing/keys, dataset reload, retention/backup, rollback, incident response |
 
 ## Recommended reading order
 

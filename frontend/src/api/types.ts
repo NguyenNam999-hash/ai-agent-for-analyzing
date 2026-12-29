@@ -119,6 +119,14 @@ export interface RenderedReport {
   methodology_notes: string[];
 }
 
+export interface PerAgentUsage {
+  model_turns: number;
+  input_tokens: number;
+  cached_input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+}
+
 export interface RunUsage {
   steps: number;
   model_calls?: number;
@@ -129,6 +137,7 @@ export interface RunUsage {
   cached_input_tokens: number;
   output_tokens: number;
   cost_usd: number;
+  per_agent?: Record<string, PerAgentUsage>;
 }
 
 export interface RunVersions {

@@ -155,28 +155,8 @@ class RecordingGateway:
             "tool_calls": tool_names,
         }
         self.records.append(record)
-        if self.tracer is not None and self.trace_context is not None:
-            try:
-                self.tracer.record_generation(
-                    self.trace_context,
-                    f"model.{record['agent']}",
-                    model=record["model"],
-                    input={"messages": getattr(request, "messages", [])},
-                    output={
-                        "content": getattr(response, "content", None),
-                        "tool_calls": tool_names,
-                    },
-                    usage=usage,
-                    cost_usd=record["cost_usd"],
-                    metadata={
-                        "agent": record["agent"],
-                        "provider": record["provider"],
-                        "variant": record["variant"],
-                        "finish_reason": record["finish_reason"],
-                    },
-                )
-            except Exception:
-                pass
+        # v2 graph nodes emit Langfuse generation observations themselves through
+        # NodeRuntime; recording here as well would duplicate every generation.
         return response
 
 
