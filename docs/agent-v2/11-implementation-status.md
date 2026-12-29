@@ -1,7 +1,7 @@
 # 11 — Implementation Status (v2)
 
-Status date: 2026-12-27  
-Scope: **v2 design approved; Phases 0–4 implemented — contracts/guardrails, gateway/tracer/checkpointer, LangGraph multi-agent graph/nodes, persistence migration/events, worker/service graph wiring, events API, and frontend stage timeline/quality/provenance. Phase 5 deterministic evaluation harness + full 3-rep trace-enabled matrix ran; v2 release gates not met, fixes + re-run/cutover sign-off pending.**
+Status date: 2026-12-29  
+Scope: **v2 design approved; Phases 0–4 implemented and Phase 5 deterministic harness + final trace-enabled 3-rep live matrix complete — v2 and v1 each pass 13/14 all-reps, safety 3/3, trace 100%, p95/cost gates met; default `langgraph_multi_agent` with verified `legacy_loop` rollback. Variant comparison and Phase 6 hardening/runbook/demo remain.**
 
 Current runtime: v1 MVP as documented in
 [`../agent-v1/09-implementation-status.md`](../agent-v1/09-implementation-status.md).
@@ -624,14 +624,26 @@ and follow-up off-by-one:
   gate; per-run pass 40/42 (95.2%); strict all-reps gate remains 12/14.
 - Current baseline: backend 179 tests passed; frontend 55 passed; lint clean.
 
-### 9.4 Remaining for Phase 5
+Final matrix `20261229T022605Z` after previous-quality-review feedback
+(`prompt-v2.4`, trimming repeated quality/report loops), insight cap 32k,
+six insight turns, compact evidence/context and timeout retry classification:
 
-- Reduce stochastic cost/time outliers (`E2E-02` just-over-cost and `E2E-07`
-  timeout from repeated quality/report loops), or rerun matrix to clear the
-  strict 13/14 all-reps gate.
-- Run `high`/`max` variant comparison if needed and record decision.
-- Record final gate decision before freezing/removing `legacy_loop` rollback
-  window.
+- v2 primary: **41/42 runs passed, 13/14 cases all-reps**, avg 78.1s, p95
+  **199.6s**, cost **$0.5215**, max run **$0.0428**, trace **100%**.
+  Only failure: `E2E-12` rep3 input-token 300k after long repair loop.
+- v1 legacy: **41/42 runs passed, 13/14 cases all-reps**, avg 45.4s, p95
+  **107.5s**, cost **$0.2726**, max run **$0.0285**, trace **100%**.
+  Only failure: `E2E-10` rep3 dataset-scope mismatch.
+- Safety `E2E-11/E2E-15` pass 3/3 both configs. Gate `≥13/14`, p95 ≤240s,
+  max run cost ≤$0.05, trace 100% met for v2 and v1.
+- Cutover decision: default remains `langgraph_multi_agent`; `legacy_loop`
+  rollback exercised via full v1 live matrix (13/14) and retained for window.
+  Variant comparison (`high`/`max`) recorded as not run/manual optional.
+
+### 9.4 Remaining
+
+- Optional `high`/`max` variant comparison and rollback-window retirement
+  decision (Phase 6); Phase 6 hardening/runbook/demo.
 
 ## 10. Suggested next steps
 

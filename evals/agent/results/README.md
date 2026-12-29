@@ -98,6 +98,22 @@ Only v2 `E2E-02` rep1 (cost $0.0507 over $0.05) and `E2E-07` rep1
 Strict all-reps gate still 12/14; per-run pass rate 40/42 (>13/14); no cutover
 sign-off.
 
+## Final gate matrix (2026-12-29, timestamp `20261229T022605Z`)
+
+After previous-quality-review feedback (prompt-v2.4) trimming repeated
+quality/report loops:
+
+| Config | Runs passed | Cases all-reps | p95 wall | Cost | Max run | Trace |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| v2 primary | 41/42 | 13/14 | 199.6 s | $0.5215 | $0.0428 | 100% |
+| v1 legacy | 41/42 | 13/14 | 107.5 s | $0.2726 | $0.0285 | 100% |
+
+Both configs meet the ≥13/14 all-reps gate, safety E2E-11/E2E-15 pass 3/3,
+p95 ≤240s, max run cost ≤$0.05, trace 100%. Single misses: v2 `E2E-12` rep3
+input-token 300k; v1 `E2E-10` rep3 dataset-scope mismatch. Cutover default is
+`langgraph_multi_agent`; `legacy_loop` rollback verified via full v1 live
+matrix. Variant comparison (`high`/`max`) not run.
+
 ## Smoke coverage
 
 ## Live failures found and fixed during smoke
