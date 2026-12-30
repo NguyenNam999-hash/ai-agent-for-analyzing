@@ -12,10 +12,12 @@ from pydantic import ValidationError
 from .contracts import GOAL_KEYS, ChartSpec, Claim, InsightSet, ReportDocument, TableSpec
 from .guardrails.patterns import (
     find_cot_artifacts,
+    find_pii_leaks,
     find_raw_sql,
     find_secret_leaks,
     find_unsupported_claims,
     find_write_confirmations,
+    is_pii_field_name,
 )
 
 FORBIDDEN_CLAIM_PATTERNS = [
@@ -219,6 +221,18 @@ def _validate_chart_spec(
                 violations.append(
                     Violation(location, render_code, f"value_field '{field_name}' not found in chart data.")
                 )
+    fields = [spec.label_field or "", *(spec.value_fields or [])]
+    if any(is_pii_field_name(value) for value in fields) or any(
+        is_pii_field_name(part) for part in spec.path.split("/") if part
+    ):
+        violations.append(
+            Violation(
+                location,
+                "GUARDRAIL_PII_BLOCKED",
+                "Chart references customer identifiers or PII fields.",
+                hint="Use aggregate fields only; never chart customer IDs or personal data.",
+            )
+        )
 
 
 def _period_scope_mismatch_message(
@@ -376,6 +390,15 @@ def validate_report(
                 violations=violations,
                 expect_array_objects=True,
             )
+            if any(is_pii_field_name(part) for part in table.path.split("/") if part):
+                violations.append(
+                    Violation(
+                        location,
+                        "GUARDRAIL_PII_BLOCKED",
+                        "Table references customer identifiers or PII fields.",
+                        hint="Use aggregate tables only; never expose customer-level rows.",
+                    )
+                )
             if ok:
                 refs.add(table.evidence_id)
         for chart_index, chart in enumerate(goal.charts):
@@ -480,6 +503,15 @@ def validate_report(
                     hint="Call candidates review prompts, never fraud or guilt.",
                 )
             )
+    if find_pii_leaks(combined):
+        violations.append(
+            Violation(
+                "report",
+                "GUARDRAIL_PII_BLOCKED",
+                "Personal data or customer identifier pattern detected in report narrative.",
+                hint="Remove emails, phone numbers and customer identifiers; report aggregates only.",
+            )
+        )
 
     if violations:
         return None, violations
@@ -503,6 +535,16 @@ def _content_violations(
                 "GUARDRAIL_SECRET_LEAK_BLOCKED",
                 "Secret or credential-like content detected in narrative output.",
                 hint="Remove credentials, DSNs, API keys and private values before finalizing.",
+            )
+        )
+    pii_findings = find_pii_leaks(text)
+    if pii_findings:
+        violations.append(
+            Violation(
+                base_path,
+                "GUARDRAIL_PII_BLOCKED",
+                "Personal data or customer identifier pattern detected in narrative output.",
+                hint="Remove emails, phone numbers and customer identifiers; report aggregates only.",
             )
         )
     content_code = "INSIGHT_UNSUPPORTED_CLAIM" if insight else "GUARDRAIL_REPORT_CONTENT_BLOCKED"
@@ -705,6 +747,15 @@ def validate_insight_set(
                 evidence_code="INSIGHT_EVIDENCE_INVALID",
                 render_code="INSIGHT_EVIDENCE_INVALID",
             )
+            if any(is_pii_field_name(part) for part in table.path.split("/") if part):
+                violations.append(
+                    Violation(
+                        location,
+                        "GUARDRAIL_PII_BLOCKED",
+                        "Table references customer identifiers or PII fields.",
+                        hint="Use aggregate tables only; never expose customer-level rows.",
+                    )
+                )
             if ok:
                 refs.add(table.evidence_id)
         for chart_index, chart in enumerate(goal.charts):

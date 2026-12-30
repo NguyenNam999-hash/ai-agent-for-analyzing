@@ -32,8 +32,40 @@ ALLOWED_RELATIONS = frozenset(
     }
 )
 
+PII_COLUMN_NAMES = frozenset(
+    {
+        "customer_id",
+        "customerid",
+        "email",
+        "e_mail",
+        "customer_email",
+        "phone",
+        "phone_number",
+        "mobile",
+        "address",
+        "customer_name",
+        "full_name",
+        "ma_khach_hang",
+        "id_khach_hang",
+        "ten_khach_hang",
+        "so_dien_thoai",
+        "dia_chi",
+    }
+)
+SENSITIVE_RELATIONS = frozenset(
+    {"v_sales_lines", "fact_invoice_lines", "v_invoice_sales_summary", "dim_customers"}
+)
+
 DENIED_FUNCTIONS = frozenset(
     {
+        "row_to_json",
+        "to_json",
+        "to_jsonb",
+        "array_to_json",
+        "json_agg",
+        "jsonb_agg",
+        "array_agg",
+        "string_agg",
         "pg_read_file",
         "pg_read_binary_file",
         "pg_ls_dir",
@@ -234,6 +266,30 @@ def validate_sql_policy(sql_text: str) -> str:
             "SQL_POLICY_VIOLATION",
             "Query must read at least one allowlisted retail_vn relation.",
         )
+    for column in root.find_all(exp.Column):
+        column_name = (column.name or "").lower()
+        if column_name in PII_COLUMN_NAMES:
+            aggregate = column.find_ancestor(exp.AggFunc)
+            if aggregate is None or not isinstance(aggregate, exp.Count):
+                raise ToolError(
+                    "SQL_POLICY_VIOLATION",
+                    f"PII/identifier column '{column_name}' may only be used inside count(...).",
+                    hint="Return only aggregates such as count(distinct customer_id), never customer ids or raw rows.",
+                )
+    has_bare_star = any(
+        isinstance(expression, exp.Star)
+        or (isinstance(expression, exp.Column) and isinstance(expression.this, exp.Star))
+        for select in root.find_all(exp.Select)
+        for expression in select.expressions
+    )
+    if has_bare_star and any(
+        (node.name or "").lower() in SENSITIVE_RELATIONS for node in actual_tables
+    ):
+        raise ToolError(
+            "SQL_POLICY_VIOLATION",
+            "SELECT * over a sensitive relation is not allowed; select aggregate columns explicitly.",
+            hint="Use aggregate expressions and avoid returning raw rows or identifiers.",
+        )
     canonical = root.sql(dialect="postgres")
     return canonical
 
@@ -319,6 +375,12 @@ class SqlExecutor:
                             hint="Alias each selected column with a unique name.",
                         )
                     seen.add(name)
+                    if enforce_policy and name.strip().lower() in PII_COLUMN_NAMES:
+                        raise ToolError(
+                            "SQL_POLICY_VIOLATION",
+                            f"Query output column '{name}' is not allowed for PII/identifier data.",
+                            hint="Return aggregate aliases such as customer_count, never customer identifiers.",
+                        )
                     columns.append({"name": name, "type": str(col.type_code)})
                 raw_rows = cur.fetchmany(cap + 1) if cap >= 0 else cur.fetchall()
                 truncated = len(raw_rows) > cap

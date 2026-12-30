@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any, Literal
 
-from ..guardrails.patterns import SECRET_PATTERNS
+from ..guardrails.patterns import PII_TEXT_PATTERNS, SECRET_PATTERNS
 
 ContentMode = Literal["metadata", "redacted", "full"]
 
@@ -32,6 +32,21 @@ SENSITIVE_KEYS = frozenset(
         "token",
         "access_token",
         "refresh_token",
+        "customer_id",
+        "customer_ids",
+        "customerid",
+        "email",
+        "customer_email",
+        "phone",
+        "phone_number",
+        "so_dien_thoai",
+        "dien_thoai",
+        "address",
+        "dia_chi",
+        "customer_name",
+        "ten_khach_hang",
+        "ma_khach_hang",
+        "id_khach_hang",
     }
 )
 
@@ -46,6 +61,8 @@ def redact_text(
         return ""
     value = text if isinstance(text, str) else str(text)
     for name, pattern in SECRET_PATTERNS:
+        value = pattern.sub(f"[REDACTED:{name}]", value)
+    for name, pattern in PII_TEXT_PATTERNS:
         value = pattern.sub(f"[REDACTED:{name}]", value)
     for secret in secret_values:
         secret_text = str(secret) if secret is not None else ""

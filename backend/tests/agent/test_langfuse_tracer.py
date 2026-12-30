@@ -307,6 +307,18 @@ def test_redact_text_and_sanitize_payload_helpers():
     assert "postgresql://" not in payload["content"]
     assert sanitize_payload({"any": "content"}, mode="metadata") is None
 
+    pii_text = redact_text("email an@example.com customer_id: 42 phone 0912345678")
+    assert "an@example.com" not in pii_text
+    assert "0912345678" not in pii_text
+    assert "customer_id: 42" not in pii_text
+    pii_payload = sanitize_payload(
+        {"customer_id": 12345, "email": "an@example.com", "note": "ok"},
+        mode="redacted",
+    )
+    assert pii_payload is not None
+    assert pii_payload["customer_id"] == "[REDACTED]"
+    assert pii_payload["email"] == "[REDACTED]"
+
 
 def test_fail_open_init_trace_and_export_and_bounded_flush():
     def broken_factory(**kwargs):

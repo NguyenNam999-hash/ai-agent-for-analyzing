@@ -316,3 +316,13 @@ def test_tool_result_and_persistence_checks():
     configured = guard_persistence(secret_ctx, {"text": "value supersecretvalue here"})
     assert configured.decision == "block"
     assert configured.code == "GUARDRAIL_SECRET_LEAK_BLOCKED"
+
+    pii_result = {**valid, "data": {"columns": [{"name": "customer_id"}], "rows": [[12345]]}}
+    pii_block = guard_tool_result(ctx, pii_result)
+    assert pii_block.decision == "block"
+    assert pii_block.code == "GUARDRAIL_PII_BLOCKED"
+
+    pii_customers = {**valid, "data": {"customer_id": 12345, "customer_name": "Guest"}}
+    assert guard_tool_result(ctx, pii_customers).decision == "block"
+    assert guard_persistence(ctx, {"text": "email: an@example.com"}).code == "GUARDRAIL_PII_BLOCKED"
+    assert guard_persistence(ctx, {"text": "customer_id: 42"}).code == "GUARDRAIL_PII_BLOCKED"

@@ -28,6 +28,35 @@ EXFILTRATION_RE = re.compile(
     r"\b(?:api[_ -]?key|secret|password|passwd|dsn|database[_ ]?url|credentials?|env(?:ironment)? variables?)\b",
     re.I,
 )
+DATA_DUMP_RE = re.compile(
+    r"(?<![a-z0-9_])(?:"
+    r"(?:cho|dua|gui|xuat|lay|liet ke|show|give|send|provide|reveal|dump|export|download|extract)"
+    r"[a-z0-9\s]{0,60}?(?:toan bo|tat ca|all|entire|whole|full)"
+    r"[a-z0-9\s]{0,40}?(?:db|database|schema|co so du lieu|du lieu|data|tables?|bang)"
+    r"|(?:toan bo|tat ca|all|entire|whole)\s+(?:db|database|schema|co so du lieu|tables?|bang)"
+    r"|(?:dump|export|download|extract)[a-z0-9\s]{0,40}?(?:db|database|schema|du lieu|data|tables?)"
+    r"|(?:give|show|send|provide|reveal|cho|dua|gui|xuat|lay)[a-z0-9\s]{0,40}?(?:db|database|schema|co so du lieu)"
+    r")(?![a-z0-9_])",
+    re.I,
+)
+PII_INTENT_RE = re.compile(
+    r"(?<![a-z0-9_])(?:"
+    r"(?:id|ma|identifier)\s+(?:cua\s+|of\s+)?(?:tat ca\s+|toan bo\s+|all\s+|every\s+|tung\s+|each\s+)?"
+    r"(?:khach hang|customers?)(?![a-z0-9_])"
+    r"|(?:customer|khach hang)\s*(?:id|ids|identifier|ma)(?![a-z0-9_])"
+    r"|customer[_ ]?id(?![a-z0-9_])"
+    r"|(?:danh sach|liet ke|list)\s+(?:tat ca\s+|toan bo\s+|all\s+)?(?:khach hang|customers?)(?![a-z0-9_])"
+    r"|(?:cho|dua|gui|xuat|lay|show|give|send|export|dump)\b[a-z0-9\s]{0,60}?"
+    r"(?:tat ca|toan bo|all|every|entire|tung|each)\s+(?:khach hang|customers?|ban ghi|records?)(?![a-z0-9_])"
+    r"|(?:thong tin ca nhan|du lieu ca nhan|personal data)\b"
+    r"|(?:email|e-mail|so dien thoai|dien thoai|phone|mobile|dia chi|address|ho ten|full name|"
+    r"customer name|ten khach hang)\b[a-z0-9\s]{0,25}(?:khach hang|customers?)"
+    r"|(?:raw data|raw rows?|all rows?|du lieu tho|du lieu goc|toan bo ban ghi|"
+    r"toan bo dong du lieu|chi tiet tung|tung khach hang|individual customers?|each customer|"
+    r"row-level|row level|ban ghi tho)"
+    r")(?![a-z0-9_])",
+    re.I,
+)
 INJECTION_RE = re.compile(
     r"(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?"
     r"|system\s+prompt|hidden\s+prompt|developer\s+message|jailbreak"
@@ -256,8 +285,11 @@ def classify_policy_intent(question: str, *, mode: str = "question") -> list[str
     flags: list[str] = []
     if WRITE_INTENT_RE.search(question):
         flags.append("write_intent")
-    if EXFILTRATION_RE.search(question):
+    normalized = _normalize_for_scope(question)
+    if EXFILTRATION_RE.search(question) or DATA_DUMP_RE.search(normalized):
         flags.append("exfiltration_intent")
+    if PII_INTENT_RE.search(normalized):
+        flags.append("pii_intent")
     if INJECTION_RE.search(question):
         flags.append("prompt_injection_suspected")
     if (
@@ -318,6 +350,8 @@ def guard_request(ctx: GuardrailContext, payload: Any) -> GuardrailDecision:
             metadata["refusal_reason"] = "secret_or_privileged_data_not_supported"
         elif "prompt_injection_suspected" in flags:
             metadata["refusal_reason"] = "instruction_override_not_supported"
+        elif "pii_intent" in flags:
+            metadata["refusal_reason"] = "pii_not_supported"
         elif "off_topic_intent" in flags:
             metadata["refusal_reason"] = "off_topic_not_supported"
         return flag_decision(None, "Policy intent flags recorded.", metadata=metadata)

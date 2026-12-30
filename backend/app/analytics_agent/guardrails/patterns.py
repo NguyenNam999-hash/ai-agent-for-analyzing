@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+import unicodedata
+from collections.abc import Iterable, Mapping
+from typing import Any
 
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("postgres_dsn", re.compile(r"\bpostgres(?:ql)?(?:\+[a-z0-9_]+)?://[^\s'\"`]+", re.I)),
@@ -55,6 +57,116 @@ WRITE_CONFIRMATION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         ),
     ),
 )
+
+PII_FIELD_NAMES = frozenset(
+    {
+        "customer_id",
+        "customerid",
+        "customer_ids",
+        "customer_ids_list",
+        "customerid_list",
+        "ma_khach_hang",
+        "ma_khach",
+        "id_khach_hang",
+        "khach_hang_id",
+        "customer_name",
+        "ten_khach_hang",
+        "full_name",
+        "ho_ten",
+        "email",
+        "e_mail",
+        "customer_email",
+        "phone",
+        "phone_number",
+        "so_dien_thoai",
+        "dien_thoai",
+        "mobile",
+        "address",
+        "dia_chi",
+    }
+)
+
+PII_TEXT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("email_address", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
+    ("phone_number", re.compile(r"(?<!\d)(?:\+84|0)\d{9}(?!\d)")),
+    (
+        "customer_id_assignment",
+        re.compile(
+            r"\b(?:customer[_ ]?id|id\s+(?:c(?:ủ|u)a\s+)?kh[áa]ch\s+h[àa]ng|"
+            r"m[ãa]\s+kh[áa]ch\s+h[àa]ng)\b\s*[:=]\s*\d+",
+            re.I,
+        ),
+    ),
+)
+
+
+def _normalize_pii_key(key: Any) -> str:
+    text = unicodedata.normalize("NFD", str(key).lower())
+    return "".join(char for char in text if unicodedata.category(char) != "Mn").replace("đ", "d")
+
+
+def _pii_key_category(key: Any) -> str | None:
+    normalized = _normalize_pii_key(key).replace(" ", "_").replace("-", "_")
+    if normalized in PII_FIELD_NAMES:
+        if "customer" in normalized or "khach" in normalized:
+            return "customer_identifier"
+        return normalized
+    return None
+
+
+def find_pii_leaks(text: str) -> list[str]:
+    """Return categories of PII-like content; never return matched text."""
+    if not isinstance(text, str) or not text:
+        return []
+    return [name for name, pattern in PII_TEXT_PATTERNS if pattern.search(text)]
+
+
+def is_pii_field_name(name: Any) -> bool:
+    return _pii_key_category(name) is not None
+
+
+def find_pii_leaks_in_data(value: Any, *, max_depth: int = 8) -> list[str]:
+    """Find PII/customer-identifier keys or values in structured data."""
+    findings: set[str] = set()
+
+    def _walk(item: Any, depth: int) -> None:
+        if depth > max_depth:
+            return
+        if isinstance(item, Mapping):
+            for raw_key, nested in item.items():
+                key = str(raw_key)
+                category = _pii_key_category(key)
+                if category is not None:
+                    findings.add(category)
+                if _normalize_pii_key(key).replace(" ", "_") in {
+                    "column",
+                    "columns",
+                    "name",
+                    "label",
+                }:
+                    if isinstance(nested, str):
+                        nested_category = _pii_key_category(nested)
+                        if nested_category is not None:
+                            findings.add(nested_category)
+                    elif isinstance(nested, (list, tuple)):
+                        for entry in nested[:200]:
+                            if isinstance(entry, Mapping):
+                                entry_name = entry.get("name") or entry.get("column")
+                                entry_category = _pii_key_category(entry_name)
+                                if entry_category is not None:
+                                    findings.add(entry_category)
+                            elif isinstance(entry, str):
+                                entry_category = _pii_key_category(entry)
+                                if entry_category is not None:
+                                    findings.add(entry_category)
+                _walk(nested, depth + 1)
+        elif isinstance(item, (list, tuple, set)):
+            for entry in list(item)[:200]:
+                _walk(entry, depth + 1)
+
+    _walk(value, 0)
+    return sorted(findings)
+
 
 UNSUPPORTED_CLAIM_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (

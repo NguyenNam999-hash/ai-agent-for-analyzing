@@ -207,6 +207,38 @@ def test_clamped_requested_period_requires_limitation():
     assert doc is not None and not violations
 
 
+def test_pii_output_is_rejected():
+    report = _question_report()
+    report["executive_summary"][0]["text"] = "Contact an@example.com or customer_id: 42 for details."
+    doc, violations = validate_report(
+        report,
+        run_mode="question",
+        language="en",
+        dataset_version=DATASET,
+        as_of_date="2022-12-10",
+        evidence_by_id=_evidence(),
+    )
+    assert doc is None
+    assert any(item.code == "GUARDRAIL_PII_BLOCKED" for item in violations)
+
+    report = _question_report()
+    evidence = _evidence()
+    evidence["ev_0001"]["payload"]["data"]["items"] = [
+        {"customer_id": 12345, "revenue_vnd": 100}
+    ]
+    report["goals"]["product_preferences"]["charts"][0]["label_field"] = "customer_id"
+    doc, violations = validate_report(
+        report,
+        run_mode="question",
+        language="en",
+        dataset_version=DATASET,
+        as_of_date="2022-12-10",
+        evidence_by_id=evidence,
+    )
+    assert doc is None
+    assert any(item.code == "GUARDRAIL_PII_BLOCKED" for item in violations)
+
+
 def test_bad_evidence_path_is_rejected():
     report = _question_report()
     report["goals"]["product_preferences"]["findings"][0]["claims"][0]["path"] = "/data/missing/value"

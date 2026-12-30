@@ -189,6 +189,12 @@ def test_route_allowlist_and_core_routes():
         )
         == "policy_refusal"
     )
+    assert (
+        route_after_input_guard(
+            _state(plan={"goals": [], "focus": None, "policy_flags": ["pii_intent"]})
+        )
+        == "policy_refusal"
+    )
     assert route_after_input_guard(_state(error_code="X")) == "fail"
     assert route_after_policy_refusal(_state()) == "renderer"
     assert route_after_policy_refusal(_state(error_code="X")) == "fail"

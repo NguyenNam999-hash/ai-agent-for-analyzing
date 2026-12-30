@@ -57,6 +57,12 @@ def guard_report(ctx: GuardrailContext, payload: Any) -> GuardrailDecision:
             "Report contains secret-like content.",
             converted,
         )
+    if any(item.code == "GUARDRAIL_PII_BLOCKED" for item in violations):
+        return block_decision(
+            "GUARDRAIL_PII_BLOCKED",
+            "Report contains personal data or customer identifiers.",
+            converted,
+        )
     return repair_decision(
         violations[0].code,
         "Report failed validation.",

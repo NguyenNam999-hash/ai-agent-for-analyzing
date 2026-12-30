@@ -25,7 +25,9 @@ TOOL_DESCRIPTIONS = {
         "Execute exactly ONE read-only PostgreSQL SELECT (including WITH ... SELECT) over the retail_vn schema. "
         "Use for follow-up questions not covered by curated tools. Returns at most 200 rows as columns + positional rows. "
         "Writes, multiple statements, other schemas, locking clauses and dangerous functions are rejected. "
-        "Prefer curated tools for the six core goals."
+        "PII/row-level identifiers are rejected: customer_id/PII columns may only appear inside count(...), "
+        "SELECT * over sensitive relations is rejected, and JSON/array row-packing functions are rejected; "
+        "return aggregate analytics only. Prefer curated tools for the six core goals."
     ),
     "product_preferences": (
         "Curated clean-sales ranking: top products by revenue, units and invoice count; category revenue shares; "

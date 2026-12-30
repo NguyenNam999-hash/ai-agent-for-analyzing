@@ -33,6 +33,25 @@ def test_rejects_writes_and_multiple_statements():
         _reject(sql)
 
 
+def test_rejects_pii_and_row_dump_sql():
+    for sql in [
+        "SELECT customer_id FROM retail_vn.v_sales_lines",
+        "SELECT customer_id, count(*) FROM retail_vn.v_sales_lines GROUP BY customer_id",
+        "SELECT customer_id AS x FROM retail_vn.v_sales_lines LIMIT 10",
+        "SELECT min(customer_id) FROM retail_vn.v_sales_lines",
+        "SELECT array_agg(customer_id) FROM retail_vn.v_sales_lines",
+        "SELECT * FROM retail_vn.v_sales_lines LIMIT 20",
+        "SELECT * FROM retail_vn.dim_customers",
+        "SELECT row_to_json(v) FROM retail_vn.v_sales_lines v LIMIT 1",
+        "SELECT email FROM retail_vn.v_sales_lines",
+    ]:
+        _reject(sql)
+    allowed = validate_sql_policy(
+        "SELECT count(DISTINCT customer_id) AS customer_count FROM retail_vn.v_sales_lines"
+    )
+    assert "customer_count" in allowed
+
+
 def test_rejects_other_schemas_and_dangerous_functions():
     for sql in [
         "SELECT * FROM public.users",

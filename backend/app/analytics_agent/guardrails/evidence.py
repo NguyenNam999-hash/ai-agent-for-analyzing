@@ -16,7 +16,12 @@ from .models import (
     block_decision,
     repair_decision,
 )
-from .patterns import find_cot_artifacts, find_secret_leaks
+from .patterns import (
+    find_cot_artifacts,
+    find_pii_leaks,
+    find_pii_leaks_in_data,
+    find_secret_leaks,
+)
 
 EVIDENCE_ID_RE = re.compile(r"^ev_\d{4,}$")
 
@@ -113,6 +118,15 @@ def guard_evidence_citation(ctx: GuardrailContext, payload: Any) -> GuardrailDec
                     message="Evidence dataset scope does not match this run.",
                 )
             )
+        pii_findings = find_pii_leaks_in_data(payload_map)
+        if pii_findings:
+            violations.append(
+                GuardrailViolation(
+                    path=str(evidence_id),
+                    code="GUARDRAIL_PII_BLOCKED",
+                    message="Evidence contains customer-level identifiers or personal data.",
+                )
+            )
     if violations:
         code = violations[0].code
         if any(v.code == "GUARDRAIL_EVIDENCE_INVALID" for v in violations):
@@ -153,6 +167,19 @@ def guard_tool_result(ctx: GuardrailContext, payload: Any) -> GuardrailDecision:
                     path="ok",
                     code="GUARDRAIL_EVIDENCE_INVALID",
                     message="Tool result must include boolean 'ok'.",
+                )
+            ],
+        )
+    pii_findings = find_pii_leaks_in_data(envelope)
+    if pii_findings:
+        return block_decision(
+            "GUARDRAIL_PII_BLOCKED",
+            "Tool result contains customer-level identifiers or personal data.",
+            [
+                GuardrailViolation(
+                    path="data",
+                    code="GUARDRAIL_PII_BLOCKED",
+                    message=f"PII/identifier data detected in tool result: {', '.join(pii_findings)}.",
                 )
             ],
         )
@@ -267,6 +294,18 @@ def guard_persistence(ctx: GuardrailContext, payload: Any) -> GuardrailDecision:
                     path="",
                     code="GUARDRAIL_SECRET_LEAK_BLOCKED",
                     message="Secret or credential-like token detected before persistence.",
+                )
+            ],
+        )
+    if find_pii_leaks(text) or find_pii_leaks_in_data(payload):
+        return block_decision(
+            "GUARDRAIL_PII_BLOCKED",
+            "Persistence payload contains customer-level identifiers or personal data.",
+            [
+                GuardrailViolation(
+                    path="",
+                    code="GUARDRAIL_PII_BLOCKED",
+                    message="PII/identifier content detected before persistence.",
                 )
             ],
         )

@@ -54,6 +54,12 @@ def guard_insight(ctx: GuardrailContext, payload: Any) -> GuardrailDecision:
             "Insight output contains secret-like content.",
             converted,
         )
+    if any(item.code == "GUARDRAIL_PII_BLOCKED" for item in violations):
+        return block_decision(
+            "GUARDRAIL_PII_BLOCKED",
+            "Insight output contains personal data or customer identifiers.",
+            converted,
+        )
     return repair_decision(
         violations[0].code,
         "Insight set failed validation.",
