@@ -113,6 +113,50 @@ class AnalyticsTools:
             "currency": "VND",
         }
 
+    def _resolve_period(
+        self, date_from: str | None = None, date_to: str | None = None
+    ) -> tuple[date, date, bool]:
+        full_from, full_to = self.bounds()
+        dataset_from = date.fromisoformat(full_from)
+        dataset_to = date.fromisoformat(full_to)
+        requested_from = date.fromisoformat(date_from) if date_from else dataset_from
+        requested_to = date.fromisoformat(date_to) if date_to else dataset_to
+        if requested_from > requested_to:
+            raise ToolError("TOOL_INVALID_ARGS", "date_from must be on or before date_to.")
+        if requested_to < dataset_from or requested_from > dataset_to:
+            raise ToolError(
+                "DATE_RANGE_OUT_OF_SCOPE",
+                f"The dataset only covers {full_from} to {full_to}; requested period has no data.",
+            )
+        effective_from = max(requested_from, dataset_from)
+        effective_to = min(requested_to, dataset_to)
+        clamped = effective_from != requested_from or effective_to != requested_to
+        return effective_from, effective_to, clamped
+
+    def _scope_for(
+        self, effective_from: date, effective_to: date, clamped: bool = False
+    ) -> dict[str, Any]:
+        base = self.scope()
+        full_from, full_to = self.bounds()
+        if effective_from.isoformat() == full_from and effective_to.isoformat() == full_to and not clamped:
+            return base
+        base["date_from"] = effective_from.isoformat()
+        base["date_to"] = effective_to.isoformat()
+        if clamped:
+            base["period_clamped"] = True
+        return base
+
+    def _is_filtered_period(self, effective_from: date, effective_to: date) -> bool:
+        full_from, full_to = self.bounds()
+        return effective_from.isoformat() != full_from or effective_to.isoformat() != full_to
+
+    @staticmethod
+    def _period_params(effective_from: date, effective_to: date) -> dict[str, str]:
+        return {
+            "period_from": effective_from.isoformat(),
+            "period_to": effective_to.isoformat(),
+        }
+
     # --- semantics ------------------------------------------------------
     def get_dataset_semantics(self, args: GetSemanticsArgs) -> dict[str, Any]:
         meta = self.metadata()
@@ -182,17 +226,24 @@ class AnalyticsTools:
 
     # --- goal 1: product preferences ------------------------------------
     def product_preferences(self, args: ProductPreferencesArgs) -> dict[str, Any]:
-        meta = self.metadata()
+        effective_from, effective_to, clamped = self._resolve_period(args.date_from, args.date_to)
+        period_params = self._period_params(effective_from, effective_to)
+        period_filter = (
+            "WHERE f.invoice_date >= %(period_from)s::date "
+            "AND f.invoice_date <= %(period_to)s::date"
+        )
         products = self.executor.query(
-            """
+            f"""
             SELECT f.stock_code, p.description, p.product_category, p.product_category_vi,
                    sum(f.line_amount_vnd)::bigint AS revenue_vnd,
                    sum(f.quantity)::bigint AS units,
                    count(DISTINCT f.invoice_id)::int AS invoice_count
             FROM retail_vn.v_sales_lines f
             JOIN retail_vn.dim_products p USING (stock_code)
+            {period_filter}
             GROUP BY f.stock_code, p.description, p.product_category, p.product_category_vi
             """,
+            period_params,
             internal=True,
             row_cap=20_000,
         ).rows
@@ -203,9 +254,12 @@ class AnalyticsTools:
                    sum(quantity)::bigint AS units,
                    count(DISTINCT invoice_id)::int AS invoice_count
             FROM retail_vn.v_sales_lines
+            WHERE invoice_date >= %(period_from)s::date
+              AND invoice_date <= %(period_to)s::date
             GROUP BY product_category, product_category_vi
             ORDER BY revenue_vnd DESC, product_category
             """,
+            period_params,
             internal=True,
         ).rows
 
@@ -217,9 +271,21 @@ class AnalyticsTools:
                 hint="Use a category slug from product_preferences or get_dataset_semantics.",
             )
 
-        total_revenue = int(meta["clean_revenue_vnd"])
-        total_invoices = int(meta["clean_invoice_count"])
-        total_units = sum(int(row["units"]) for row in products)
+        totals_row = self.executor.query(
+            """
+            SELECT coalesce(sum(line_amount_vnd), 0)::bigint AS revenue_vnd,
+                   count(DISTINCT invoice_id)::int AS invoice_count,
+                   coalesce(sum(quantity), 0)::bigint AS units
+            FROM retail_vn.v_sales_lines
+            WHERE invoice_date >= %(period_from)s::date
+              AND invoice_date <= %(period_to)s::date
+            """,
+            period_params,
+            internal=True,
+        ).rows[0]
+        total_revenue = int(totals_row["revenue_vnd"])
+        total_invoices = int(totals_row["invoice_count"])
+        total_units = int(totals_row["units"])
         for row in products:
             row["revenue_vnd"] = int(row["revenue_vnd"])
             row["units"] = int(row["units"])
@@ -293,14 +359,25 @@ class AnalyticsTools:
                 "Some products may derive much of their revenue from one invoice; check invoice_count."
             )
         return {
-            "scope": self.scope(),
+            "scope": self._scope_for(effective_from, effective_to, clamped),
             "totals": {
                 "revenue_vnd": total_revenue,
                 "units": total_units,
                 "invoice_count": total_invoices,
                 "product_count": len(products),
             },
-            "filters": {"category": args.category, "limit": args.limit},
+            "filters": {
+                "category": args.category,
+                "limit": args.limit,
+                **(
+                    {
+                        "date_from": effective_from.isoformat(),
+                        "date_to": effective_to.isoformat(),
+                    }
+                    if self._is_filtered_period(effective_from, effective_to)
+                    else {}
+                ),
+            },
             "top_by_revenue": top_by_revenue,
             "top_by_units": top_by_units,
             "top_by_invoice_count": top_by_invoice,
@@ -311,8 +388,9 @@ class AnalyticsTools:
 
     # --- goal 2: seasonal behavior --------------------------------------
     def seasonal_profile(self, args: SeasonalProfileArgs) -> dict[str, Any]:
-        date_from, date_to = self.bounds()
-        first_date, last_date = date.fromisoformat(date_from), date.fromisoformat(date_to)
+        effective_from, effective_to, clamped = self._resolve_period(args.date_from, args.date_to)
+        period_params = self._period_params(effective_from, effective_to)
+        first_date, last_date = effective_from, effective_to
         monthly_rows = self.executor.query(
             """
             SELECT date_trunc('month', invoice_date)::date AS month_start,
@@ -322,9 +400,12 @@ class AnalyticsTools:
                    count(DISTINCT invoice_id)::int AS invoice_count,
                    count(DISTINCT customer_id)::int AS active_customers
             FROM retail_vn.v_sales_lines
+            WHERE invoice_date >= %(period_from)s::date
+              AND invoice_date <= %(period_to)s::date
             GROUP BY 1, 2, 3
             ORDER BY 1
             """,
+            period_params,
             internal=True,
         ).rows
 
@@ -369,9 +450,12 @@ class AnalyticsTools:
                    sum(line_amount_vnd)::bigint AS revenue_vnd,
                    count(DISTINCT invoice_id)::int AS invoice_count
             FROM retail_vn.v_sales_lines
+            WHERE invoice_date >= %(period_from)s::date
+              AND invoice_date <= %(period_to)s::date
             GROUP BY 1, 2
             ORDER BY 1, 2
             """,
+            period_params,
             internal=True,
         ).rows
         quarters: list[dict[str, Any]] = []
@@ -393,9 +477,12 @@ class AnalyticsTools:
                    sum(line_amount_vnd)::bigint AS revenue_vnd,
                    count(DISTINCT invoice_id)::int AS invoice_count
             FROM retail_vn.v_sales_lines
+            WHERE invoice_date >= %(period_from)s::date
+              AND invoice_date <= %(period_to)s::date
             GROUP BY 1
             ORDER BY 1
             """,
+            period_params,
             internal=True,
         ).rows
         weekday_map = {int(r["day_of_week"]): r for r in weekday_rows}
@@ -425,9 +512,12 @@ class AnalyticsTools:
                    sum(line_amount_vnd)::bigint AS revenue_vnd,
                    count(DISTINCT invoice_id)::int AS invoice_count
             FROM retail_vn.v_sales_lines
+            WHERE invoice_date >= %(period_from)s::date
+              AND invoice_date <= %(period_to)s::date
             GROUP BY 1
             ORDER BY 1
             """,
+            period_params,
             internal=True,
         ).rows
         total_hour_revenue = sum(int(r["revenue_vnd"]) for r in hour_rows)
@@ -450,7 +540,7 @@ class AnalyticsTools:
         peak_hour = max(hours, key=lambda r: (r["revenue_vnd"], -r["hour"]))
 
         result: dict[str, Any] = {
-            "scope": self.scope(),
+            "scope": self._scope_for(effective_from, effective_to, clamped),
             "months": months if args.include_partial_months else complete_months,
             "complete_month_count": len(complete_months),
             "ranked_complete_months": ranked_output,
@@ -465,6 +555,14 @@ class AnalyticsTools:
             "parameters": {
                 "include_partial_months": args.include_partial_months,
                 "include_holiday_comparison": args.include_holiday_comparison,
+                **(
+                    {
+                        "date_from": effective_from.isoformat(),
+                        "date_to": effective_to.isoformat(),
+                    }
+                    if self._is_filtered_period(effective_from, effective_to)
+                    else {}
+                ),
             },
             "caveats": [
                 "Complete-month rankings exclude the partial month 2022-12; day-of-week and hour profiles use all clean lines.",
@@ -474,43 +572,55 @@ class AnalyticsTools:
         }
 
         if args.include_holiday_comparison:
-            holiday_rows = self.executor.query(
-                """
-                WITH cal AS (
-                    SELECT calendar_date, is_tet_period, is_vn_public_holiday
-                    FROM retail_vn.dim_calendar
-                    WHERE calendar_date >= DATE '2021-01-01' AND calendar_date < DATE '2023-01-01'
-                ),
-                daily AS (
-                    SELECT invoice_date,
-                           sum(line_amount_vnd)::bigint AS revenue_vnd,
-                           count(DISTINCT invoice_id)::int AS invoice_count
-                    FROM retail_vn.v_sales_lines
-                    WHERE invoice_date >= DATE '2021-01-01' AND invoice_date < DATE '2023-01-01'
-                    GROUP BY invoice_date
-                ),
-                joined AS (
-                    SELECT c.calendar_date, c.is_tet_period, c.is_vn_public_holiday,
-                           coalesce(d.revenue_vnd, 0) AS revenue_vnd,
-                           coalesce(d.invoice_count, 0) AS invoice_count
-                    FROM cal c LEFT JOIN daily d ON d.invoice_date = c.calendar_date
-                )
-                SELECT 'tet' AS kind,
-                       CASE WHEN is_tet_period THEN 'window' ELSE 'outside' END AS bucket,
-                       count(*)::int AS days,
-                       sum(revenue_vnd)::bigint AS revenue_vnd,
-                       sum(invoice_count)::bigint AS invoice_count
-                FROM joined GROUP BY 2
-                UNION ALL
-                SELECT 'public_holiday' AS kind,
-                       CASE WHEN is_vn_public_holiday THEN 'holiday' ELSE 'non_holiday' END AS bucket,
-                       count(*)::int AS days,
-                       sum(revenue_vnd)::bigint AS revenue_vnd,
-                       sum(invoice_count)::bigint AS invoice_count
-                FROM joined GROUP BY 2
-                """,
-                internal=True,
-            ).rows
+            holiday_start = max(effective_from, date(2021, 1, 1))
+            holiday_end = min(effective_to, date(2022, 12, 31))
+            if holiday_start <= holiday_end:
+                holiday_rows = self.executor.query(
+                    """
+                    WITH cal AS (
+                        SELECT calendar_date, is_tet_period, is_vn_public_holiday
+                        FROM retail_vn.dim_calendar
+                        WHERE calendar_date >= %(holiday_from)s::date
+                          AND calendar_date <= %(holiday_to)s::date
+                    ),
+                    daily AS (
+                        SELECT invoice_date,
+                               sum(line_amount_vnd)::bigint AS revenue_vnd,
+                               count(DISTINCT invoice_id)::int AS invoice_count
+                        FROM retail_vn.v_sales_lines
+                        WHERE invoice_date >= %(holiday_from)s::date
+                          AND invoice_date <= %(holiday_to)s::date
+                        GROUP BY invoice_date
+                    ),
+                    joined AS (
+                        SELECT c.calendar_date, c.is_tet_period, c.is_vn_public_holiday,
+                               coalesce(d.revenue_vnd, 0) AS revenue_vnd,
+                               coalesce(d.invoice_count, 0) AS invoice_count
+                        FROM cal c LEFT JOIN daily d ON d.invoice_date = c.calendar_date
+                    )
+                    SELECT 'tet' AS kind,
+                           CASE WHEN is_tet_period THEN 'window' ELSE 'outside' END AS bucket,
+                           count(*)::int AS days,
+                           sum(revenue_vnd)::bigint AS revenue_vnd,
+                           sum(invoice_count)::bigint AS invoice_count
+                    FROM joined GROUP BY 2
+                    UNION ALL
+                    SELECT 'public_holiday' AS kind,
+                           CASE WHEN is_vn_public_holiday THEN 'holiday' ELSE 'non_holiday' END AS bucket,
+                           count(*)::int AS days,
+                           sum(revenue_vnd)::bigint AS revenue_vnd,
+                           sum(invoice_count)::bigint AS invoice_count
+                    FROM joined GROUP BY 2
+                    """,
+                    {
+                        **period_params,
+                        "holiday_from": holiday_start.isoformat(),
+                        "holiday_to": holiday_end.isoformat(),
+                    },
+                    internal=True,
+                ).rows
+            else:
+                holiday_rows = []
 
             def _bucket(kind: str, bucket: str, label: str) -> dict[str, Any]:
                 row = next((r for r in holiday_rows if r["kind"] == kind and r["bucket"] == bucket), None)
@@ -547,15 +657,22 @@ class AnalyticsTools:
 
     # --- goal 3: customer segmentation ----------------------------------
     def customer_segments(self, args: CustomerSegmentsArgs) -> dict[str, Any]:
+        effective_from, effective_to, clamped = self._resolve_period(args.date_from, args.date_to)
+        period_params = self._period_params(effective_from, effective_to)
         totals = self.executor.query(
             """
-            SELECT (SELECT max(invoice_date) + 1 FROM retail_vn.v_sales_lines) AS as_of_date,
+            SELECT (SELECT max(invoice_date) + 1 FROM retail_vn.v_sales_lines
+                    WHERE invoice_date >= %(period_from)s::date
+                      AND invoice_date <= %(period_to)s::date) AS as_of_date,
                    count(DISTINCT customer_id)::int AS identified_customers,
                    coalesce(sum(line_amount_vnd) FILTER (WHERE customer_id IS NOT NULL), 0)::bigint AS identified_revenue_vnd,
                    coalesce(sum(line_amount_vnd), 0)::bigint AS total_clean_revenue_vnd,
                    count(*) FILTER (WHERE customer_id IS NULL)::bigint AS guest_clean_lines
             FROM retail_vn.v_sales_lines
+            WHERE invoice_date >= %(period_from)s::date
+              AND invoice_date <= %(period_to)s::date
             """,
+            period_params,
             internal=True,
         ).rows[0]
 
@@ -563,6 +680,8 @@ class AnalyticsTools:
             """
             WITH snapshot AS (
                 SELECT max(invoice_date) + 1 AS as_of_date FROM retail_vn.v_sales_lines
+                WHERE invoice_date >= %(period_from)s::date
+                  AND invoice_date <= %(period_to)s::date
             ),
             rfm AS (
                 SELECT f.customer_id,
@@ -573,6 +692,8 @@ class AnalyticsTools:
                 FROM retail_vn.v_sales_lines f
                 CROSS JOIN snapshot s
                 WHERE f.customer_id IS NOT NULL
+                  AND f.invoice_date >= %(period_from)s::date
+                  AND f.invoice_date <= %(period_to)s::date
                 GROUP BY f.customer_id
             ),
             threshold AS (
@@ -602,6 +723,7 @@ class AnalyticsTools:
             GROUP BY s.segment
             """,
             {
+                **period_params,
                 "pct": float(args.high_value_percentile),
                 "inactive_days": int(args.inactive_days),
                 "regular_min": int(args.regular_min_invoices),
@@ -645,13 +767,21 @@ class AnalyticsTools:
                 }
             )
         return {
-            "scope": self.scope(),
+            "scope": self._scope_for(effective_from, effective_to, clamped),
             "parameters": {
                 "as_of_date": str(totals["as_of_date"]),
                 "inactive_days": args.inactive_days,
                 "high_value_percentile": args.high_value_percentile,
                 "regular_min_invoices": args.regular_min_invoices,
                 "high_value_monetary_threshold_vnd": threshold,
+                **(
+                    {
+                        "date_from": effective_from.isoformat(),
+                        "date_to": effective_to.isoformat(),
+                    }
+                    if self._is_filtered_period(effective_from, effective_to)
+                    else {}
+                ),
             },
             "totals": {
                 "identified_customers": identified_customers,
@@ -670,8 +800,9 @@ class AnalyticsTools:
 
     # --- goal 4: purchase trends ----------------------------------------
     def purchase_trends(self, args: PurchaseTrendsArgs) -> dict[str, Any]:
-        date_from, date_to = self.bounds()
-        first_date, last_date = date.fromisoformat(date_from), date.fromisoformat(date_to)
+        effective_from, effective_to, clamped = self._resolve_period(args.date_from, args.date_to)
+        period_params = self._period_params(effective_from, effective_to)
+        first_date, last_date = effective_from, effective_to
         rows = self.executor.query(
             """
             SELECT date_trunc('month', invoice_date)::date AS month_start,
@@ -681,9 +812,12 @@ class AnalyticsTools:
                    count(DISTINCT invoice_id)::int AS invoice_count,
                    count(DISTINCT customer_id)::int AS active_customers
             FROM retail_vn.v_sales_lines
+            WHERE invoice_date >= %(period_from)s::date
+              AND invoice_date <= %(period_to)s::date
             GROUP BY 1, 2, 3
             ORDER BY 1
             """,
+            period_params,
             internal=True,
         ).rows
         monthly: list[dict[str, Any]] = []
@@ -803,8 +937,18 @@ class AnalyticsTools:
         }
 
         return {
-            "scope": self.scope(),
-            "parameters": {"include_partial_months": args.include_partial_months},
+            "scope": self._scope_for(effective_from, effective_to, clamped),
+            "parameters": {
+                "include_partial_months": args.include_partial_months,
+                **(
+                    {
+                        "date_from": effective_from.isoformat(),
+                        "date_to": effective_to.isoformat(),
+                    }
+                    if self._is_filtered_period(effective_from, effective_to)
+                    else {}
+                ),
+            },
             "complete_month_count": len(complete),
             "monthly": monthly if args.include_partial_months else complete,
             "like_for_like": like_for_like,
@@ -821,6 +965,8 @@ class AnalyticsTools:
 
     # --- goal 5: anomaly detection --------------------------------------
     def detect_anomalies(self, args: DetectAnomaliesArgs) -> dict[str, Any]:
+        effective_from, effective_to, clamped = self._resolve_period(args.date_from, args.date_to)
+        period_params = self._period_params(effective_from, effective_to)
         flag_row = self.executor.query(
             """
             SELECT
@@ -837,7 +983,10 @@ class AnalyticsTools:
                 coalesce(sum(f.line_amount_vnd) FILTER (WHERE p.is_non_product), 0)::bigint AS non_product_amount_vnd
             FROM retail_vn.fact_invoice_lines f
             JOIN retail_vn.dim_products p USING (stock_code)
+            WHERE f.invoice_date >= %(period_from)s::date
+              AND f.invoice_date <= %(period_to)s::date
             """,
+            period_params,
             internal=True,
         ).rows[0]
 
@@ -862,6 +1011,8 @@ class AnalyticsTools:
             WITH order_totals AS (
                 SELECT invoice_id, sum(line_amount_vnd)::numeric AS amount
                 FROM retail_vn.v_sales_lines
+                WHERE invoice_date >= %(period_from)s::date
+                  AND invoice_date <= %(period_to)s::date
                 GROUP BY 1
             ),
             stats AS (
@@ -878,6 +1029,7 @@ class AnalyticsTools:
                    (SELECT count(*) FROM order_totals o, stats st WHERE ln(o.amount) > st.q3 + 3 * (st.q3 - st.q1))::int AS outlier_count
             FROM stats s
             """,
+            period_params,
             internal=True,
         ).rows[0]
         order_stats = {key: float(value) for key, value in order_stats.items() if key != "outlier_count"} | {
@@ -892,6 +1044,8 @@ class AnalyticsTools:
                        sum(quantity)::bigint AS total_quantity,
                        max(customer_id)::int AS customer_id
                 FROM retail_vn.v_sales_lines
+                WHERE invoice_date >= %(period_from)s::date
+                  AND invoice_date <= %(period_to)s::date
                 GROUP BY 1
             ),
             stats AS (
@@ -905,7 +1059,7 @@ class AnalyticsTools:
             ORDER BY o.amount_vnd DESC, o.invoice_id
             LIMIT %(top_n)s
             """,
-            {"top_n": int(args.top_n)},
+            {**period_params, "top_n": int(args.top_n)},
             internal=True,
         ).rows
 
@@ -916,6 +1070,8 @@ class AnalyticsTools:
                 SELECT invoice_id, stock_code, quantity
                 FROM retail_vn.v_sales_lines
                 WHERE quantity > 0
+                  AND invoice_date >= %(period_from)s::date
+                  AND invoice_date <= %(period_to)s::date
             ),
             sku_stats AS (
                 SELECT stock_code,
@@ -948,7 +1104,7 @@ class AnalyticsTools:
             FROM counts c LEFT JOIN ranked r ON r.rn <= %(top_n)s
             ORDER BY r.rn
             """,
-            {"top_n": int(args.top_n)},
+            {**period_params, "top_n": int(args.top_n)},
             internal=True,
         ).rows
         sku_qty_count = int(sku_qty_rows[0]["flagged_line_count"]) if sku_qty_rows else 0
@@ -972,6 +1128,8 @@ class AnalyticsTools:
                 SELECT invoice_id, stock_code, unit_price_vnd
                 FROM retail_vn.v_sales_lines
                 WHERE unit_price_vnd > 0
+                  AND invoice_date >= %(period_from)s::date
+                  AND invoice_date <= %(period_to)s::date
             ),
             med AS (
                 SELECT stock_code,
@@ -997,7 +1155,7 @@ class AnalyticsTools:
             FROM counts c LEFT JOIN ranked r ON r.rn <= %(top_n)s
             ORDER BY r.rn
             """,
-            {"top_n": int(args.top_n)},
+            {**period_params, "top_n": int(args.top_n)},
             internal=True,
         ).rows
         price_count = int(price_rows[0]["candidate_count"]) if price_rows else 0
@@ -1020,9 +1178,12 @@ class AnalyticsTools:
             SELECT customer_id, invoice_id, invoice_date
             FROM retail_vn.v_sales_lines
             WHERE customer_id IS NOT NULL
+              AND invoice_date >= %(period_from)s::date
+              AND invoice_date <= %(period_to)s::date
             GROUP BY customer_id, invoice_id, invoice_date
             ORDER BY customer_id, invoice_date
             """,
+            period_params,
             internal=True,
             row_cap=100_000,
         ).rows
@@ -1063,7 +1224,7 @@ class AnalyticsTools:
         ]
 
         return {
-            "scope": self.scope(),
+            "scope": self._scope_for(effective_from, effective_to, clamped),
             "operational_flags": operational_flags,
             "thresholds": {
                 "order_log": order_stats,
@@ -1103,6 +1264,15 @@ class AnalyticsTools:
 
     # --- goal 6: market basket ------------------------------------------
     def market_basket(self, args: MarketBasketArgs) -> dict[str, Any]:
+        effective_from, effective_to, _ = self._resolve_period(args.date_from, args.date_to)
+        full_from, full_to = self.bounds()
+        if effective_from.isoformat() != full_from or effective_to.isoformat() != full_to:
+            raise ToolError(
+                "DATE_FILTER_NOT_SUPPORTED",
+                "market_basket uses precomputed basket statistics for the full dataset period only; "
+                "date-filtered basket analysis is not supported.",
+                hint="Ask for full-period market basket or use run_sql for a simple product-pair check.",
+            )
         meta = self.metadata()
         exists = self.executor.query(
             """

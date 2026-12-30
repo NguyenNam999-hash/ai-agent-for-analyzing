@@ -445,6 +445,15 @@ def test_policy_refusal_cancel_recursion_limit_and_allowlists():
     assert result["error_code"] == "POLICY_ACTION_NOT_SUPPORTED"
     assert deps.gateway.calls == []
 
+    off_topic = graph.invoke(
+        _state(mode="question", question="What is the weather today?"),
+        {"configurable": {"thread_id": "run-off-topic"}},
+    )  # type: ignore[assignment]
+    assert off_topic["final_status"] == "failed"
+    assert off_topic["error_code"] == "OUT_OF_SCOPE_REQUEST"
+    assert "only answer questions" in off_topic["error_message"]
+    assert deps.gateway.calls == []
+
     cancelled = _deps([], hooks=RuntimeHooks(is_cancelled=lambda: True, clock=lambda: 1.0))
     graph_cancel = build_graph(cancelled, checkpointer=InMemorySaver())
     with pytest.raises(RunFailure) as exc:

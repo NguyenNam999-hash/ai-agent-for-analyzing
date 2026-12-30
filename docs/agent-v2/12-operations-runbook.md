@@ -278,6 +278,9 @@ Common run error codes and first checks:
 | `RUN_TIMEOUT` | Wall budget exceeded; inspect slow node/tool events and Langfuse latency. |
 | `GRAPH_STEP_LIMIT` | Recursion guard hit; inspect repeated routes/repairs. |
 | `POLICY_VIOLATION_LIMIT`, `POLICY_ACTION_NOT_SUPPORTED` | SQL/input policy; refusal is expected for forbidden write/exfiltration requests. |
+| `OUT_OF_SCOPE_REQUEST` | Question-mode question failed the business-scope keyword check; expected refusal with no model/tool calls. |
+| `DATE_RANGE_OUT_OF_SCOPE` | Requested date/quarter/month/year period has no overlap with dataset `2020-12-01..2022-12-09`; expected refusal before model/tool calls. |
+| `SQL_PERIOD_FILTER_REQUIRED`, `DATE_FILTER_NOT_SUPPORTED` | Tool-level period enforcement messages returned to Data Analyst; check evidence/analysis when diagnosing a failed or partial report. |
 | `GUARDRAIL_ERROR`, `GUARDRAIL_SECRET_LEAK_BLOCKED`, `GUARDRAIL_FINALIZE_BLOCKED` | Security/report guardrail fail-closed; inspect events/trace; do not bypass. |
 | `CHECKPOINTER_ERROR` | App DB/checkpointer unavailable or schema error; check DB connectivity/locks and `agent_runtime`. |
 | `WORKER_RESTARTED` | Process restarted while run was queued/running; re-run if desired, checkpoints retained. |

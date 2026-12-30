@@ -46,6 +46,7 @@ def guard_report(ctx: GuardrailContext, payload: Any) -> GuardrailDecision:
         as_of_date=as_of_date,
         evidence_by_id=evidence,
         secret_values=ctx.secret_values,
+        requested_period=ctx.requested_period,
     )
     if not violations:
         return allow_decision()

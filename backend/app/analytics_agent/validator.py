@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -220,6 +221,55 @@ def _validate_chart_spec(
                 )
 
 
+def _period_scope_mismatch_message(
+    evidence_id: str,
+    scope: Mapping[str, Any] | None,
+    requested_from: str,
+    requested_to: str,
+) -> str | None:
+    if not isinstance(scope, Mapping):
+        return f"Evidence '{evidence_id}' has no date scope matching requested period {requested_from}..{requested_to}."
+    evidence_from = str(scope.get("date_from") or "")
+    evidence_to = str(scope.get("date_to") or "")
+    if evidence_from and evidence_to and evidence_from >= requested_from and evidence_to <= requested_to:
+        return None
+    covered = f"{evidence_from or 'unknown'}..{evidence_to or 'unknown'}"
+    return f"Evidence '{evidence_id}' covers {covered}, outside requested period {requested_from}..{requested_to}."
+
+
+def _check_requested_period_evidence(
+    evidence_ids: set[str],
+    evidence_by_id: dict[str, dict[str, Any]],
+    requested_period: Mapping[str, Any],
+    violations: list[Violation],
+    *,
+    location: str,
+    code: str,
+) -> None:
+    requested_from = str(requested_period.get("date_from") or "")
+    requested_to = str(requested_period.get("date_to") or "")
+    if not requested_from or not requested_to:
+        return
+    for evidence_id in sorted(evidence_ids):
+        record = evidence_by_id.get(evidence_id) or {}
+        if record.get("tool_name") == "get_dataset_semantics":
+            continue
+        payload = record.get("payload") if isinstance(record.get("payload"), Mapping) else {}
+        scope = payload.get("scope") if isinstance(payload, Mapping) else None
+        message = _period_scope_mismatch_message(
+            evidence_id, scope, requested_from, requested_to
+        )
+        if message:
+            violations.append(
+                Violation(
+                    location,
+                    code,
+                    message,
+                    hint="Use evidence filtered to the requested date range; do not cite full-period evidence.",
+                )
+            )
+
+
 def validate_report(
     raw_report: Any,
     *,
@@ -228,6 +278,7 @@ def validate_report(
     dataset_version: str,
     as_of_date: str,
     evidence_by_id: dict[str, dict[str, Any]],
+    requested_period: Mapping[str, Any] | None = None,
 ) -> tuple[ReportDocument | None, list[Violation]]:
     """Validate schema + coverage + evidence + grounding. Returns parsed report if no violations."""
     violations: list[Violation] = []
@@ -331,6 +382,43 @@ def validate_report(
             location = f"{base}.charts[{chart_index}]"
             _validate_chart_spec(chart, evidence_by_id, location, violations)
             refs.add(chart.evidence_id)
+
+    if requested_period:
+        all_refs = set(executive_ids)
+        for refs in goal_evidence_ids.values():
+            all_refs |= refs
+        _check_requested_period_evidence(
+            all_refs,
+            evidence_by_id,
+            requested_period,
+            violations,
+            location="report",
+            code="REPORT_SCOPE_MISMATCH",
+        )
+        if requested_period.get("clamped"):
+            effective_from = str(requested_period.get("date_from") or "")
+            effective_to = str(requested_period.get("date_to") or "")
+            limitation_texts = [
+                *document.limitations,
+                *document.methodology_notes,
+                *(
+                    limitation
+                    for goal_key in GOAL_KEYS
+                    for limitation in getattr(document.goals, goal_key).limitations
+                ),
+            ]
+            if not any(
+                effective_from in text or effective_to in text for text in limitation_texts
+            ):
+                violations.append(
+                    Violation(
+                        "report.limitations",
+                        "REPORT_SCOPE_MISMATCH",
+                        "Requested period extends outside the dataset range and was clamped; "
+                        f"report must add a limitation naming the effective period {effective_from}..{effective_to}.",
+                        hint=f"Add a limitation stating that data is only available for {effective_from} to {effective_to}.",
+                    )
+                )
 
     if total_claims > 200:
         violations.append(Violation("report", "REPORT_SCHEMA_INVALID", "Report has too many claims (limit 200)."))
@@ -469,6 +557,7 @@ def validate_report_v2(
     as_of_date: str,
     evidence_by_id: dict[str, dict[str, Any]],
     secret_values: tuple[str, ...] = (),
+    requested_period: Mapping[str, Any] | None = None,
 ) -> tuple[ReportDocument | None, list[Violation]]:
     """Run v1 report validation, then add v2 content scan without relaxing v1 checks."""
     document, violations = validate_report(
@@ -478,6 +567,7 @@ def validate_report_v2(
         dataset_version=dataset_version,
         as_of_date=as_of_date,
         evidence_by_id=evidence_by_id,
+        requested_period=requested_period,
     )
     if violations or document is None:
         return None, violations
@@ -505,6 +595,7 @@ def validate_insight_set(
     run_mode: str,
     evidence_by_id: dict[str, dict[str, Any]],
     secret_values: tuple[str, ...] = (),
+    requested_period: Mapping[str, Any] | None = None,
 ) -> tuple[InsightSet | None, list[Violation]]:
     """Validate structured observations before report generation."""
     violations: list[Violation] = []
@@ -627,6 +718,19 @@ def validate_insight_set(
                 render_code="INSIGHT_EVIDENCE_INVALID",
             )
             refs.add(chart.evidence_id)
+
+    if requested_period:
+        all_refs = set(executive_ids)
+        for refs in goal_evidence_ids.values():
+            all_refs |= refs
+        _check_requested_period_evidence(
+            all_refs,
+            evidence_by_id,
+            requested_period,
+            violations,
+            location="insight",
+            code="INSIGHT_EVIDENCE_INVALID",
+        )
 
     if total_claims > 200:
         violations.append(

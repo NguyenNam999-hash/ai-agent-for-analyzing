@@ -42,6 +42,7 @@ class GuardrailContext:
     secret_values: tuple[str, ...] = ()
     allowed_model_aliases: Mapping[str, frozenset[str]] | None = None
     max_result_bytes: int = 65536
+    requested_period: Mapping[str, Any] | None = None
     extra: dict[str, Any] = field(default_factory=dict)
 
 

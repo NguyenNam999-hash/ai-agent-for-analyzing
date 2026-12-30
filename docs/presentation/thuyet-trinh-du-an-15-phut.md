@@ -23,7 +23,7 @@
 - **Dữ liệu:** 1.044.848 dòng hóa đơn, 53.628 hóa đơn, 5.942 khách định danh, 5.131 mã sản phẩm; 739 ngày từ 2020-12-01 đến 2022-12-09. Là benchmark tổng hợp từ UCI Online Retail II, không phải dữ liệu người tiêu dùng Việt Nam thật.
 - **Kiến trúc v2:** React 19 → FastAPI + worker nội tiến trình → LangGraph `StateGraph` 4 tác tử → LiteLLM gateway → PostgreSQL hai role; Langfuse trace fail-open; validator và renderer tất định ở cuối.
 - **Nguyên tắc cốt lõi:** tác tử đề xuất, công cụ tính, hàng rào kiểm soát, validator kiểm tra, renderer hiển thị.
-- **Hiện trạng:** v2 mặc định trong runtime; Phase 0–4 xong; Phase 5 deterministic L1–L6 đạt; live matrix v2 35/42 run, 8/14 case đủ 3/3 rep, chưa đạt cổng cắt chuyển ≥13/14. v1 legacy đạt 41/42 run, 13/14 case.
+- **Hiện trạng:** v2 mặc định trong runtime; Phase 0–6 hoàn tất; deterministic L1–L6 đạt; live matrix v2 41/42 run, 13/14 case đủ 3/3 rep, p95 199,6s, chi phí 0,5215 USD, trace 100%, đạt cổng; v1 legacy 41/42 run, 13/14 case, đạt cổng. Demo live, runbook và hardening xong; chờ product-owner acceptance sign-off.
 
 ---
 
@@ -42,7 +42,7 @@
 | 9 | Hàng rào nhiều lớp | 1:15 | 8:50 |
 | 10 | Trải nghiệm người dùng | 1:00 | 9:50 |
 | 11 | Kết quả đánh giá | 1:20 | 11:10 |
-| 12 | Hiện trạng và điểm nghẽn | 1:00 | 12:10 |
+| 12 | Hiện trạng và việc còn mở | 1:00 | 12:10 |
 | 13 | Giới hạn và bài học | 1:05 | 13:15 |
 | 14 | Kết luận và bước tiếp theo | 0:40 | 13:55 |
 | 15 | Cảm ơn / Q&A | 0:15 | 14:10 |
@@ -139,15 +139,15 @@
 
 **Lời nói gợi ý:**
 
-> Đánh giá chia hai lớp: tất định và live. Hiện có 176 test backend, 55 test frontend, lint và build sạch; bộ 18 golden case hợp lệ; các lớp L1 đến L6 đều đạt. L1 kiểm công cụ, L2 kiểm SQL policy, L3 kiểm validator, L4 kiểm graph bằng FakeGateway, L5 kiểm guardrail, gateway, tracing, L6 kiểm API và UI. Lớp live chạy 3 lần mỗi case. Kết quả mới nhất: v2 đạt 35 trên 42 run, 8 trên 14 case đủ cả 3 rep, p95 172,7 giây, chi phí 0,5781 USD, độ phủ trace 100%. v1 legacy đạt 41 trên 42 run, 13 trên 14 case, p95 109,0 giây, chi phí 0,2588 USD, trace 100%. Cổng cắt chuyển yêu cầu tối thiểu 13 trên 14 case đủ cả 3 rep; v1 đạt, còn v2 chưa đạt. Tôi báo cáo đúng như vậy, không tô hồng kết quả.
+> Đánh giá chia hai lớp: tất định và live. Hiện có 193 test backend, 55 test frontend, lint và build sạch; bộ 18 golden case hợp lệ; các lớp L1 đến L6 đều đạt. L1 kiểm công cụ, L2 kiểm SQL policy, L3 kiểm validator, L4 kiểm graph bằng FakeGateway, L5 kiểm guardrail, gateway, tracing, L6 kiểm API và UI. Lớp live chạy 3 lần mỗi case. Kết quả mới nhất: v2 đạt 41 trên 42 run, 13 trên 14 case đủ cả 3 rep, p95 199,6 giây, chi phí 0,5215 USD, chi phí run cao nhất 0,0428 USD, độ phủ trace 100%. v1 legacy đạt 41 trên 42 run, 13 trên 14 case, p95 107,5 giây, chi phí 0,2726 USD, trace 100%. Cổng cắt chuyển yêu cầu tối thiểu 13 trên 14 case đủ cả 3 rep, p95 không quá 240 giây, chi phí run không quá 0,05 USD và trace 100%; cả v2 và v1 đều đạt. V2 chỉ còn một lỗi live là E2E-12 rep3 chạm trần 300k token.
 
-### Slide 12 — Hiện trạng và điểm nghẽn (1:00)
+### Slide 12 — Hiện trạng và việc còn mở (1:00)
 
 **Mục tiêu:** nêu rõ phần đã xong, phần còn thiếu và hướng xử lý.
 
 **Lời nói gợi ý:**
 
-> Về tiến độ, Phase 0 đến 4 đã hoàn tất: contracts và guardrails, gateway/tracer/checkpointer, graph và các node, persistence/API/UI. Phase 5 đang làm: phần tất định đã xong nhưng live matrix của v2 chưa đạt cổng. Có bốn điểm nghẽn: token input vượt trần khoảng 316k đến 330k ở E2E-01 và E2E-02; Data Analyst lặp SQL tới 16 turn ở E2E-07; repair budget dùng chung bị cạn ở E2E-09, E2E-10 và E2E-13; Quality Checker revise sát trần repair ở E2E-10 và E2E-13. Hướng xử lý là tối ưu tool reuse và dedup, đặt output cap theo từng agent, tinh chỉnh repair route rồi chạy lại matrix 3 rep. Legacy loop vẫn được giữ để rollback đến khi có quyết định cutover. Phase 6 gồm hardening, runbook và demo chưa làm.
+> Về tiến độ, Phase 0 đến 6 đã hoàn tất. Phase 5 đạt cả L1–L6 tất định và live matrix v2 13/14 case đủ 3 rep, đạt cổng cắt chuyển. Phase 6 đã xong hardening, runbook, demo live 3,0 phút với quality 95, 58 trace observation và 7 score; security scan sạch, backup/restore drill đạt. Việc còn mở là product-owner acceptance sign-off, lỗi live duy nhất E2E-12 rep3 chạm trần 300k token, so sánh variant high/max là tuỳ chọn chưa chạy, và tự động resume checkpoint chưa bật nên restart vẫn đánh dấu WORKER_RESTARTED. Legacy loop được giữ nguyên trong cửa sổ rollback và sẽ gỡ riêng sau khi hết hạn.
 
 ### Slide 13 — Giới hạn và bài học (1:05)
 
@@ -163,7 +163,7 @@
 
 **Lời nói gợi ý:**
 
-> Kết luận: giá trị của hệ thống không nằm ở việc mô hình viết hay, mà ở chỗ mọi kết luận đều có bằng chứng, có hàng rào và đo lường được. Ba việc tiếp theo là: một, tối ưu token, tool reuse và repair budget rồi chạy lại matrix để v2 đạt tối thiểu 13 trên 14 case; hai, so sánh variant `low` với `high`/`max` nếu cần và ghi quyết định; ba, làm Phase 6 gồm hardening, runbook, demo và chốt cutover/rollback.
+> Kết luận: giá trị của hệ thống không nằm ở việc mô hình viết hay, mà ở chỗ mọi kết luận đều có bằng chứng, có hàng rào và đo lường được. Ba việc tiếp theo là: một, chốt product-owner acceptance sign-off cho Phase 6; hai, giữ legacy_loop trong cửa sổ rollback và gỡ riêng sau khi hết hạn; ba, xem xét tuỳ chọn so sánh variant `high`/`max` và tự động resume checkpoint.
 
 
 ### Slide 15 — Cảm ơn / Q&A (0:15)
@@ -188,11 +188,11 @@ Số liệu do tool hoặc SQL sinh ra, không do mô hình tự tính. Evidence
 
 ### Q3. Vì sao v2 chậm và tốn hơn v1?
 
-V2 chạy bốn tác tử, gọi structured output nhiều lần, có thể repair/follow-up, ghi checkpoint, sự kiện và trace. Trong matrix gần nhất, p95 của v2 là 172,7 giây so với 109,0 giây của v1; chi phí ước tính 0,5781 USD so với 0,2588 USD. Đây là đánh đổi để có phân tách vai trò, kiểm soát và quan sát tốt hơn; tối ưu token/tool reuse là việc đang mở.
+V2 chạy bốn tác tử, gọi structured output nhiều lần, có thể repair/follow-up, ghi checkpoint, sự kiện và trace. Trong matrix gần nhất, p95 của v2 là 199,6 giây so với 107,5 giây của v1; chi phí ước tính 0,5215 USD so với 0,2726 USD. Đây là đánh đổi để có phân tách vai trò, kiểm soát và quan sát tốt hơn; tối ưu token/tool reuse vẫn có thể tiếp tục sau khi đã đạt cổng.
 
-### Q4. Vì sao v2 chưa đạt cổng cắt chuyển?
+### Q4. V2 đã đạt cổng cắt chuyển chưa?
 
-Cổng yêu cầu tối thiểu 13/14 case đạt cả 3/3 lần chạy. V2 mới đạt 8/14 case. Các lỗi chính là vượt ngân sách token input ở E2E-01/02, Data Analyst lặp SQL tới 16 turn ở E2E-07, repair budget dùng chung bị cạn ở E2E-09/10/13 và Quality Checker revise sát trần repair. V1 legacy hiện đạt 13/14 nên vẫn được giữ làm đường rollback.
+Cổng yêu cầu tối thiểu 13/14 case đạt cả 3/3 lần chạy, p95 ≤240 giây, chi phí run ≤0,05 USD và trace 100%. Matrix cuối 20261229T022605Z đã đạt cổng cho cả v2 và v1: mỗi bên 41/42 run, 13/14 case đủ 3 rep, trace 100%, safety E2E-11/E2E-15 đạt 3/3. V2 chỉ còn lỗi E2E-12 rep3 chạm trần 300k token; v1 chỉ còn E2E-10 rep3 lệch dataset scope. V1 legacy vẫn được giữ làm đường rollback trong cửa sổ rollback.
 
 ### Q5. Dữ liệu có phải dữ liệu thật của người tiêu dùng Việt Nam không?
 
@@ -224,7 +224,68 @@ LiteLLM trả chi phí 0 cho endpoint tuỳ chỉnh này, nên ứng dụng tự
 
 ### Q12. Vì sao giữ `legacy_loop`?
 
-Để rollback an toàn. V2 đang mặc định trong runtime nhưng chưa đạt cổng live matrix; `legacy_loop` là đường lùi về v1 `AnalyticsHarness` nếu phát hiện hồi quy. Chỉ nên xoá đường rollback sau khi v2 đạt gate, có quyết định cutover và kiểm thử idempotency/khôi phục.
+Để rollback an toàn. V2 đang mặc định trong runtime và đã đạt cổng live matrix; `legacy_loop` là đường lùi về v1 `AnalyticsHarness` nếu phát hiện hồi quy. Legacy path được freeze trong cửa sổ rollback và chỉ nên gỡ sau khi acceptance sign-off hoàn tất và có kiểm thử idempotency/khôi phục.
+
+### Q13. `legacy_loop` là gì?
+
+Đó là chế độ orchestrator v1, chọn bằng `AGENT_ORCHESTRATOR=legacy_loop`. Nó chạy `AnalyticsHarness` trong `backend/app/analytics_agent/harness.py`: một vòng lặp model đơn, không có bốn tác tử LangGraph, gọi các công cụ curated rồi kết thúc bằng `finalize_report`. Mặc định runtime vẫn là `langgraph_multi_agent`; `legacy_loop` chỉ là đường rollback đã freeze để so sánh và lùi về nếu v2 có hồi quy.
+
+### Q14. Em tạo guardrail thế nào?
+
+Em xây `GuardrailEngine` nội bộ bằng Python/Pydantic, không phụ thuộc Guardrails AI. Mỗi guardrail là một hàm thuần túy theo boundary và trả về `GuardrailDecision` có kiểu: `allow`, `allow_with_flags`, `redact`, `repair` hoặc `block`. Các lớp chính gồm request/input policy, model pre/post, tool/SQL policy, evidence, graph/budget, content, report và finalize. Guardrail được gắn qua wrapper của node, gateway, tool runtime và validator cuối nên không thể bỏ qua ở call site; mọi decision khác `allow` đều được ghi vào `analytics_run_events` và trace Langfuse. Guardrail bảo mật/chứng cứ luôn fail-closed, còn Langfuse lỗi thì fail-open; chế độ `shadow` chỉ áp dụng cho heuristic phi bảo mật và không bao giờ chặn run. Em kiểm từng rule bằng test tất định, gồm cả các exit case như tool sai agent, SQL ngoài policy, evidence giả, số không grounded, secret/DSN và prompt injection.
+
+### Q15. Guardrail hoạt động thế nào?
+
+Guardrail chạy theo từng boundary, không phải một lần duy nhất ở cuối: input guard kiểm câu hỏi trước khi gọi model/tool; model guard kiểm agent, tool allowlist, schema, truncation và secret ở cả trước/sau lời gọi; tool guard kiểm quyền agent, tham số và SQL policy trước khi chạy; evidence guard kiểm scope, đường dẫn, payload và tính bất biến; graph guard kiểm route, artifact bắt buộc và ngân sách vòng lặp; report/finalize guard khóa đầu ra bằng validator tất định. Mỗi check trả về một trong năm quyết định `allow`, `allow_with_flags`, `redact`, `repair` hoặc `block`; khi nhiều check cùng lỗi, thứ tự ưu tiên là `block` > `repair` > `redact` > `allow_with_flags` > `allow`. Quyết định `block` dừng route hoặc chuyển sang `policy_refusal`; `repair` trả violation về cho agent sửa trong trần repair; `redact` tiếp tục với payload đã che; mọi quyết định khác `allow` đều được ghi event sạch và trace. Nếu guardrail bảo mật gặp lỗi nội bộ thì run fail-closed; nếu Langfuse lỗi thì chỉ ghi log cục bộ và run vẫn tiếp tục.
+
+### Q16. Luồng hoạt động multi-agent như thế nào?
+
+Graph bắt đầu ở `input_guard`. Nếu phát hiện ý định ghi/xoá hoặc lộ dữ liệu thì đi nhánh `policy_refusal`, rồi `renderer`. Bình thường, `data_analyst` là tác tử duy nhất gọi tool/SQL, chạy lặp đến khi có `analysis`; `evidence_gate` kiểm bằng chứng bắt buộc theo mode, thiếu thì quay lại `data_analyst`. `insight_generator` tạo insight có trích dẫn; nếu cần thêm bằng chứng thì gửi follow-up về `data_analyst` trong trần follow-up. `report_generator` ghép draft, `quality_checker` rà soát và có thể route sửa về tác tử trước trong trần repair. `deterministic_validator` là cổng cuối: đạt thì sang `renderer` rồi `finalize`, vi phạm thì route sửa đúng tác tử; hết trần thì vào `fail`. Mọi bước đi qua router tất định, được checkpoint trong PostgreSQL và bị giới hạn bởi `AGENT_MAX_GRAPH_STEPS`, repair, follow-up, timeout, token và chi phí.
+
+### Q17. Hệ thống multi-agent gồm các agent nào, chức năng là gì?
+
+Gồm bốn agent gọi model: `data_analyst` là agent duy nhất được gọi curated tools và `run_sql`, thu thập bằng chứng kèm provenance cho các mục tiêu phân tích; `insight_generator` đọc bằng chứng, tạo insight có trích dẫn và xin follow-up khi thiếu dữ liệu; `report_generator` ghép `ReportDocument` phiên bản 1.0 từ insight đã kiểm tra, không thêm số mới; `quality_checker` rà soát độ phủ, caveat và mâu thuẫn, chỉ đề xuất route sửa, không gọi tool và không ghi đè validator. Các node còn lại không phải agent: `input_guard`, `policy_refusal`, `evidence_gate`, `deterministic_validator`, `renderer`, `finalize`, `fail` là các lớp kiểm tra và xử lý tất định.
+
+### Q18. Agent `quality_checker` hoạt động thế nào, kiểm tra kết quả thế nào?
+
+`quality_checker` là agent review không có tool và không truy cập DB. Nó nhận `request`, `draft_report`, `insights`, `evidence` và `previous_quality_review` nếu đây là vòng sửa, rồi gọi model tạo `QualityReview` JSON gồm `verdict` (`pass|revise|block`), `score` 0–100, `summary` và `issues`. Nội dung kiểm tra: độ đầy đủ theo mode, tính nhất quán giữa report và evidence, caveat bắt buộc, các claim nhân quả/dự báo/gian lận/biên lợi nhuận không được hỗ trợ, chất lượng ngôn ngữ và numeric grounding; nó không được thêm fact hay evidence id mới. Mỗi issue có `id`, `severity` (`minor|major|critical`), `code`, `goal`, `path`, `message`; issue major/critical phải có `suggested_route` tới `report_generator`, `insight_generator` hoặc `data_analyst`. Output phải qua schema và guardrail `quality`; nếu sai schema hoặc bị violation thì agent được sửa tối đa 4 lượt. Router dùng `verdict`: `pass` chuyển sang `deterministic_validator`; `revise`/`block` tăng `repair_count` và route theo `suggested_route` trong trần repair, hết trần thì `fail`. Review của nó chỉ là đề xuất, không ghi đè validator tất định hay chính sách bảo mật.
+
+### Q19. Tại sao dùng chỉ số p95 thay vì p50 hay p99?
+
+Định nghĩa: p95 là phân vị thứ 95 của thời gian chạy; sau khi sắp xếp thời gian các run từ nhanh đến chậm, 95% run hoàn tất trong thời gian đó và 5% run chậm hơn. Cụ thể, code lấy phần tử tại vị trí `round((n-1) * 0.95)` trong mảng đã sắp xếp. 
+P95 đo độ trễ ở đuôi phân phối, tức trải nghiệm của phần lớn run chậm, nên phù hợp làm cổng chất lượng vận hành. P50 chỉ là trung vị nên che mất các run bị repair/follow-up kéo dài hoặc gần timeout. P99 quá nhạy với mẫu nhỏ: matrix chỉ có 41 run, nên p99 gần như phụ thuộc một vài outlier như run chạm trần token hoặc timeout. P95 vẫn bắt được suy giảm đuôi đáng kể mà ít bị một case cá biệt chi phối; vì vậy cổng đặt p95 ≤240 giây, thấp hơn trần timeout 300 giây, và báo cáo kèm chi phí run cao nhất để không che outlier.
+
+### Q20. Sao không dùng chỉ số TTFT? Nếu dùng thì tính thế nào?
+
+TTFT (Time To First Token) là thời gian từ lúc gửi request đến khi nhận token đầu tiên. Hệ thống không dùng TTFT làm KPI vì đây là pipeline phân tích bất đồng bộ: người dùng gửi run rồi polling, chỉ nhận báo cáo sau validator và renderer, không stream từng token ra UI. Gateway hiện dùng lời gọi non-streaming và structured JSON cho từng agent, nên chưa có mốc token đầu tiên đáng tin để đo; TTFT thấp cũng không đảm bảo output đúng hoặc xong nhanh, vì còn 3 agent, tool/SQL, repair/follow-up và validator. Nếu muốn đo, cần bật streaming ở gateway và ghi timestamp lúc gửi request và lúc nhận content delta đầu tiên của mỗi lời gọi model: `TTFT_call = t_first_token - t_request_sent`, đơn vị giây. Sau đó báo cáo p50/p95 theo từng agent hoặc theo toàn run `TTFT_run = t_first_model_token - t_run_started`; chỉ nên xem là chỉ số phụ về độ phản hồi, không thay cổng p95 thời gian hoàn tất báo cáo.
+
+### Q21. LiteLLM được dùng thế nào?
+
+Dự án dùng LiteLLM SDK (`litellm.completion`) làm gateway duy nhất, không dùng LiteLLM proxy. `LiteLLMGateway` gọi `completion` với model `openai/deepseek-v4.1-flash`, `api_base` lấy từ `LLM_BASE_URL`, `api_key` từ `LLM_API_KEY`; mỗi agent có `AgentModelConfig` riêng nhưng cùng model, `reasoning_effort` lấy từ `AGENT_MODEL_VARIANT` (mặc định `low`), `max_tokens` theo từng agent, timeout 120 giây. Gateway gửi `response_format` JSON schema strict khi agent cần structured output, gửi tool schema khi `data_analyst` gọi tool, đặt `num_retries=0` để tự quản lý retry có backoff cho timeout/429/5xx/transport, và phân loại lỗi thành `MODEL_*`. LiteLLM chỉ thực hiện lời gọi model; guardrail, tool/SQL policy, retry budget, fallback và chi phí do ứng dụng kiểm soát. Ứng dụng bóc `reasoning_content`/`reasoning` khỏi response, đọc usage token, tự tính cost bằng bảng giá cấu hình vì LiteLLM trả cost 0 cho endpoint này, và gắn `x-opencode-session` bằng `run_id` để trace. Trace Langfuse được bọc quanh lời gọi ở tầng runtime, không phụ thuộc callback của LiteLLM.
+
+### Q22. Các agent trong multi-agent có chạy song song không?
+
+Không, trong một run, bốn agent chạy tuần tự theo graph. LangGraph chỉ có một đường đi tại mỗi bước: `data_analyst` xong mới qua `evidence_gate`, rồi `insight_generator`, `report_generator`, `quality_checker`, validator và renderer; không có nhánh fan-out/fan-in song song. Lý do là đầu ra của agent sau phụ thuộc bằng chứng và artifact của agent trước, còn router cần kết quả trước để quyết định follow-up hay repair. Các lời gọi model trong một run cũng diễn ra lần lượt, nên chi phí và trace dễ quy trách nhiệm. Nhiều run độc lập thì có thể chạy đồng thời: worker dùng thread cho từng run, giới hạn bởi `AGENT_MAX_CONCURRENT_RUNS` (mặc định 2) và `AGENT_MAX_ACTIVE_RUNS_PER_USER` (mặc định 1), mỗi run có state/checkpoint riêng. Nếu cần tăng tốc sau này, có thể song song hóa các tool độc lập trong `data_analyst`, nhưng phải giữ thứ tự bằng chứng, ngân sách và khả năng tái lập.
+
+### Q23. 6 goal được tính như thế nào?
+
+Cả 6 goal dùng chung scope `retail_vn.v_sales_lines` (hóa đơn sạch: bỏ non-product, cancellation, return, giá ≤0) và được tính tất định bằng tool/SQL, không do model tự tính. Định nghĩa metric giữ nguyên giữa v1 và v2. Cụ thể: (1) `product_preferences`: doanh thu `sum(line_amount_vnd)`, số lượng `sum(quantity)`, `invoice_count` là số hóa đơn chứa SKU; xếp hạng top theo revenue/units/invoice count kèm share ngành hàng và cảnh báo tập trung một hóa đơn. (2) `seasonal_profile`: profile theo tháng (chỉ 24 tháng đủ từ 2020-12 đến 2022-11 khi xếp hạng), quý, thứ, giờ; so sánh cửa sổ Tết 30 ngày và ngày lễ 18 ngày với ngoài cửa sổ bằng mẫu số ngày lịch. (3) `customer_segments`: RFM trên khách định danh, as-of 2022-12-10; `recency_days = as_of - last_order_date`, `frequency = count(DISTINCT invoice_id)`, `monetary = sum(line_amount_vnd)`; ngưỡng mặc định inactive >180 ngày, high-value từ phân vị 80 của monetary trên khách active, regular ≥3 hóa đơn; thứ tự inactive > high_value > regular > occasional; loại khách guest. (4) `purchase_trends`: chuỗi tháng đủ, MoM, YoY like-for-like Jan–Nov 2021 vs 2022, so sánh tháng 12; direction tăng/giảm/phẳng theo ngưỡng ±1%; last 3 vs prior 3 chỉ là chẩn đoán mùa vụ. (5) `detect_anomalies`: cờ vận hành trên `fact_invoice_lines` (cancellation, return, zero/negative price, adjustment, non-product) tách riêng; trên clean sales dùng outlier giá trị hóa đơn theo IQR trên log, outlier số lượng theo SKU (tối thiểu 20 dòng), lệch giá ≥50% so với median SKU, và burst tần suất khách trong cửa sổ 7 ngày; tất cả chỉ là ứng viên review, không phải gian lận. (6) `market_basket`: basket là cặp `(invoice_id, stock_code)` distinct; `support = count(A,B)/N`, `confidence(A→B) = count(A,B)/count(A)`, `lift = confidence/support(B)`; sinh luật hai chiều với mặc định `min_support=0.005`, `min_confidence=0.2`, `min_lift=1.5`, đọc từ bảng tính sẵn `basket_item_stats`/`basket_pair_stats` để tránh self-join 35 giây.
+
+### Q24. Làm sao để agent không hallucination?
+
+Không thể cam kết model không bao giờ bịa, nên hệ thống giảm rủi ro bằng kiểm soát ở nhiều lớp thay vì tin lời model. Model chỉ lập kế hoạch và diễn giải; mọi con số do tool hoặc SQL tính, evidence lưu bất biến kèm provenance. `insight_generator` và `report_generator` phải trích dẫn evidence ID hợp lệ; output sai schema hoặc không parse được thì repair hoặc fail, không đoán. `deterministic_validator` kiểm schema, phạm vi, độ phủ, caveat, dataset version, trích dẫn và numeric grounding (số trong câu phải khớp giá trị evidence trong dung sai). Nếu sai thì route sửa trong trần repair; hết trần hoặc vi phạm bảo mật thì `fail`/`policy_refusal`, không xuất bản. `quality_checker` chỉ rà soát thêm và không được ghi đè validator. Prompt cấm thêm fact/evidence mới, cấm claim nhân quả/dự báo/gian lận/biên lợi nhuận khi dữ liệu không hỗ trợ, và renderer tất định tạo báo cáo cuối từ dữ liệu đã kiểm.
+
+### Q25. Đưa ra phương án giảm thiểu hallucination?
+
+Phương án theo bốn lớp, ưu tiên kiểm soát tất định hơn là thêm prompt. Lớp 1 — nguồn sự thật: mọi số liệu chỉ sinh từ tool/SQL trên `retail_vn`, lưu evidence bất biến kèm provenance, cấm agent tự tính hoặc thêm evidence mới; thiếu dữ liệu thì trả `insufficient_data` thay vì đoán. Lớp 2 — ràng buộc đầu ra: structured output strict schema cho từng agent, prompt nêu rõ phạm vi, caveat và điều cấm (nhân quả, dự báo, gian lận, biên lợi nhuận); nếu schema sai hoặc truncate thì repair trong trần rồi fail. Lớp 3 — kiểm tra chéo: `deterministic_validator` kiểm citation, numeric grounding, độ phủ goal, caveat và dataset version; `quality_checker` rà soát ngữ nghĩa nhưng không ghi đè validator; renderer tất định chỉ hiển thị dữ liệu đã approved, mọi vi phạm là fail-closed. Lớp 4 — đo lường và cải tiến liên tục: test tất định L1–L6, golden live 3 rep, kiểm các case exit như số không grounded/evidence giả, và theo dõi tỷ lệ repair/fail cùng vi phạm validator qua trace. Đề xuất bổ sung sau này: thêm assertion/recompute ngẫu nhiên từ DB cho claim quan trọng, cảnh báo khi tỷ lệ repair tăng, và nghiên cứu hiển thị "độ tin cậy" theo độ phủ bằng chứng thay vì để model tự đánh giá.
+
+### Q26. Agent trong project quản lý token như thế nào?
+
+Token được quản lý bằng ngân sách theo run trong `state.budget`, kiểm tra trước và sau mỗi lời gọi model qua `guard_graph_loop`. Mỗi response cập nhật `input_tokens`, `cached_input_tokens`, `output_tokens`, `cost_usd`, `model_turns`, `tool_calls`, `repair_count`, `followup_count` và `per_agent_usage`; nếu vượt trần thì fail-closed với `TOKEN_BUDGET_EXCEEDED`, `COST_BUDGET_EXCEEDED` hoặc `BUDGET_EXHAUSTED`. Các trần mặc định: tổng input token mỗi run 300.000 (`AGENT_MAX_INPUT_TOKENS_PER_RUN`), output mỗi lời gọi 32.768 token và theo agent (`data_analyst` 16.384, `quality_checker` 16.384, `insight_generator`/`report_generator` 32.768), 32 model turn, 60 graph step, 30 tool call, tối đa 4 SQL call, 3 repair, 2 follow-up, timeout 300 giây và trần chi phí 0,05 USD/run. Ngoài ra, tool/SQL bị chặn kích thước (tối đa 200 dòng, 64KB) nên payload đưa vào context cũng bị giới hạn; `full`/`question` kiểm soát số goal chạy. Token dùng chung prompt cache được tách riêng trong `cached_input_tokens` để tính giá cache; gateway cũng bóc `reasoning_content` khỏi response, không đưa suy luận nội bộ trở lại context. Kết quả cuối ghi `usage_summary` theo agent và trace Langfuse để đối soát.
+
+### Q27. Fail-open, fail-closed là gì?
+
+Hai cách xử lý khi một thành phần phụ trợ gặp lỗi. **Fail-open** nghĩa là lỗi ở thành phần phụ trợ thì cảnh báo và cho luồng chính tiếp tục, vì thành phần đó không tham gia quyết định đúng/sai của kết quả. **Fail-closed** (còn gọi fail-close) nghĩa là nếu lớp kiểm soát an toàn/kiểm chứng lỗi hoặc không chắc chắn thì chặn và dừng run, không cho xuất báo cáo. Trong dự án, Langfuse là fail-open: lỗi khởi tạo, export hoặc flush chỉ log cục bộ và timeout, không đổi kết quả run. Ngược lại, guardrail bảo mật/chứng cứ, evidence, SQL policy và validator là fail-closed: vi phạm hoặc lỗi nội bộ thì `block`/`fail`/`policy_refusal`, không ghi trạng thái `completed`; chế độ `shadow` chỉ áp dụng cho heuristic phi bảo mật, không bao giờ được bỏ qua kiểm soát an toàn.
 
 ---
 
@@ -239,12 +300,13 @@ LiteLLM trả chi phí 0 cho endpoint tuỳ chỉnh này, nên ứng dụng tự
 | Mã sản phẩm | 5.131 |
 | Khoảng thời gian | 2020-12-01 → 2022-12-09 (739 ngày) |
 | Kiểm định invariant | 20/20 đạt |
-| Test backend / frontend | 176 / 55 |
+| Test backend / frontend | 193 / 55 |
 | Golden case | 18 case hợp lệ |
 | Lớp tất định | L1–L6 đạt |
-| v2 live matrix | 35/42 run · 8/14 case đủ 3 rep · p95 172,7s · 0,5781 USD · trace 100% |
-| v1 legacy live matrix | 41/42 run · 13/14 case đủ 3 rep · p95 109,0s · 0,2588 USD · trace 100% |
-| Cổng cắt chuyển | ≥13/14 case đủ 3 rep; v2 chưa đạt, v1 đạt |
+| v2 live matrix | 41/42 run · 13/14 case đủ 3 rep · p95 199,6s · 0,5215 USD · max run 0,0428 USD · trace 100% |
+| v1 legacy live matrix | 41/42 run · 13/14 case đủ 3 rep · p95 107,5s · 0,2726 USD · max run 0,0285 USD · trace 100% |
+| Cổng cắt chuyển | ≥13/14 case đủ 3 rep · p95 ≤240s · max cost ≤0,05 USD · trace 100%; đạt cho cả v2 và v1 |
+| Phase 6 | Hardening, runbook, demo live xong; chờ acceptance sign-off |
 | Model mặc định | `opencode-go/deepseek-v4.1-flash`, variant `low` |
 | Orchestrator mặc định | `langgraph_multi_agent` (rollback: `legacy_loop`) |
 

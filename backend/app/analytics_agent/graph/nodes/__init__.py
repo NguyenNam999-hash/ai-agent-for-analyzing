@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -124,6 +125,8 @@ def guardrail_context(
     agent: str | None = None,
 ) -> GuardrailContext:
     request = _get(state, "request", {}) or {}
+    plan = _get(state, "plan", {}) or {}
+    requested_period = _get(plan, "requested_period", None)
     return GuardrailContext(
         run_id=_get(request, "run_id", None),
         node=node,
@@ -134,6 +137,7 @@ def guardrail_context(
         as_of_date=_get(request, "as_of_date", None) or deps.as_of_date,
         evidence_by_id=dict(deps.evidence_by_id),
         secret_values=deps.secret_values,
+        requested_period=requested_period if isinstance(requested_period, Mapping) else None,
     )
 
 

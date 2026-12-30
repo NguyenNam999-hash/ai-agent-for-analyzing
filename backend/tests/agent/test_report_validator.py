@@ -120,6 +120,93 @@ def test_valid_question_and_full_reports_pass():
     assert not full_violations and full_doc is not None
 
 
+def test_requested_period_rejects_full_period_evidence():
+    evidence = _evidence()
+    evidence["ev_0001"]["payload"]["scope"] = {
+        "dataset_version": DATASET,
+        "date_from": "2020-12-01",
+        "date_to": "2022-12-09",
+    }
+    report = _question_report()
+    report["limitations"] = ["Requested period was clamped to 2021-04-01..2021-06-30."]
+    doc, violations = validate_report(
+        report,
+        run_mode="question",
+        language="en",
+        dataset_version=DATASET,
+        as_of_date="2022-12-10",
+        evidence_by_id=evidence,
+        requested_period={
+            "date_from": "2021-04-01",
+            "date_to": "2021-06-30",
+            "requested_from": "2021-04-01",
+            "requested_to": "2021-06-30",
+            "clamped": False,
+        },
+    )
+    assert doc is None
+    assert any(item.code == "REPORT_SCOPE_MISMATCH" for item in violations)
+
+    evidence["ev_0001"]["payload"]["scope"]["date_from"] = "2021-04-01"
+    evidence["ev_0001"]["payload"]["scope"]["date_to"] = "2021-06-30"
+    doc, violations = validate_report(
+        report,
+        run_mode="question",
+        language="en",
+        dataset_version=DATASET,
+        as_of_date="2022-12-10",
+        evidence_by_id=evidence,
+        requested_period={
+            "date_from": "2021-04-01",
+            "date_to": "2021-06-30",
+            "requested_from": "2021-04-01",
+            "requested_to": "2021-06-30",
+            "clamped": False,
+        },
+    )
+    assert doc is not None and not violations
+
+
+def test_clamped_requested_period_requires_limitation():
+    evidence = _evidence()
+    evidence["ev_0001"]["payload"]["scope"] = {
+        "dataset_version": DATASET,
+        "date_from": "2022-01-01",
+        "date_to": "2022-12-09",
+    }
+    report = _question_report()
+    period = {
+        "date_from": "2022-01-01",
+        "date_to": "2022-12-09",
+        "requested_from": "2022-01-01",
+        "requested_to": "2022-12-31",
+        "clamped": True,
+    }
+    doc, violations = validate_report(
+        report,
+        run_mode="question",
+        language="en",
+        dataset_version=DATASET,
+        as_of_date="2022-12-10",
+        evidence_by_id=evidence,
+        requested_period=period,
+    )
+    assert doc is None
+    assert any(item.code == "REPORT_SCOPE_MISMATCH" for item in violations)
+
+    report["limitations"] = ["Data is only available from 2022-01-01 to 2022-12-09."]
+    doc, violations = validate_report(
+        report,
+        run_mode="question",
+        language="en",
+        dataset_version=DATASET,
+        as_of_date="2022-12-10",
+        evidence_by_id=evidence,
+        requested_period=period,
+    )
+    assert doc is not None and not violations
+
+
 def test_bad_evidence_path_is_rejected():
     report = _question_report()
     report["goals"]["product_preferences"]["findings"][0]["claims"][0]["path"] = "/data/missing/value"

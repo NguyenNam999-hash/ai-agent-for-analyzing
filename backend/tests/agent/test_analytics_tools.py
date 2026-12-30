@@ -110,6 +110,43 @@ def test_detect_anomalies_baseline(tools):
     assert data["thresholds"]["sku_min_clean_lines"] == 20
 
 
+def test_tools_apply_date_range_and_reject_out_of_range(tools):
+    period = {"date_from": "2021-04-01", "date_to": "2021-06-30"}
+    seasonal = tools.seasonal_profile(SeasonalProfileArgs(**period))
+    assert seasonal["scope"]["date_from"] == "2021-04-01"
+    assert seasonal["scope"]["date_to"] == "2021-06-30"
+    assert [month["month_start"] for month in seasonal["months"]] == [
+        "2021-04-01",
+        "2021-05-01",
+        "2021-06-01",
+    ]
+    assert seasonal["quarters"] == [
+        {
+            "year": 2021,
+            "quarter": 2,
+            "revenue_vnd": seasonal["quarters"][0]["revenue_vnd"],
+            "invoice_count": seasonal["quarters"][0]["invoice_count"],
+            "partial_period": False,
+        }
+    ]
+    full_product = tools.product_preferences(ProductPreferencesArgs())
+    period_product = tools.product_preferences(ProductPreferencesArgs(**period))
+    assert 0 < period_product["totals"]["revenue_vnd"] < full_product["totals"]["revenue_vnd"]
+    assert period_product["filters"]["date_from"] == "2021-04-01"
+    assert tools.purchase_trends(PurchaseTrendsArgs(**period))["complete_month_count"] == 3
+    assert tools.customer_segments(CustomerSegmentsArgs(**period))["scope"]["date_to"] == "2021-06-30"
+    assert tools.detect_anomalies(DetectAnomaliesArgs(**period))["scope"]["date_from"] == "2021-04-01"
+
+    with pytest.raises(ToolError) as out_of_range:
+        tools.seasonal_profile(
+            SeasonalProfileArgs(date_from="2020-04-01", date_to="2020-06-30")
+        )
+    assert out_of_range.value.code == "DATE_RANGE_OUT_OF_SCOPE"
+    with pytest.raises(ToolError) as unsupported:
+        tools.market_basket(MarketBasketArgs(**period))
+    assert unsupported.value.code == "DATE_FILTER_NOT_SUPPORTED"
+
+
 def test_market_basket_baseline(tools):
     data = tools.market_basket(MarketBasketArgs(top_n=5))
     assert data["baskets"] == 39517

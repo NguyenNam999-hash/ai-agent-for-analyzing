@@ -43,6 +43,7 @@ def guard_insight(ctx: GuardrailContext, payload: Any) -> GuardrailDecision:
         run_mode=ctx.mode or "question",
         evidence_by_id=evidence,
         secret_values=ctx.secret_values,
+        requested_period=ctx.requested_period,
     )
     if not violations:
         return allow_decision()

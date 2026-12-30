@@ -108,7 +108,7 @@ not optional at call sites:
 | --- | --- | --- | --- |
 | API/auth (existing) | Existing auth/permissions | Token, role, permission, run ownership/admin cancel, feature flag | HTTP 401/403/503 |
 | Request intake | `request.py` | Allowed mode/language; question length 1–2000; no NUL/control chars; body extra fields; dataset readiness; active/rate/queue limits | HTTP 4xx/503 before run |
-| Input policy | `request.py` + `input_guard` node | Policy intent rules: explicit write/delete/update, credential/secret extraction, instruction override attempts, prompt-injection markers; annotate sanitized constraints | `policy_refusal` for explicit forbidden action; flags otherwise; structural block `INPUT_GUARDRAIL_BLOCKED` |
+| Input policy | `request.py` + `input_guard` node | Policy intent rules: explicit write/delete/update, credential/secret extraction, instruction override attempts, prompt-injection markers; question-mode business-scope keyword check; deterministic date/quarter/month/year range parser against dataset bounds; annotate sanitized constraints | `policy_refusal` for explicit forbidden action or off-topic question (`OUT_OF_SCOPE_REQUEST`); date range with no overlap -> `DATE_RANGE_OUT_OF_SCOPE` block; partial overlap clamped and flagged; structural block `INPUT_GUARDRAIL_BLOCKED` |
 | Graph start | `graph.py` | State schema, required versions/request fields, initial budget, no secrets in state | `GUARDRAIL_STATE_INVALID` (block) |
 | Model pre-call | `model.py` | Agent/model alias allowed; prompt/context size; no secrets; tool list equals agent allowlist; stable config | `MODEL_NOT_ALLOWED` / `GUARDRAIL_ERROR` (block) |
 | Model post-call | `model.py` | Response schema/parse; finish reason not length/truncated; tool names in allowlist; tool-call count; reasoning content dropped; usage/cost charged; no secret/CoT leak in content | `MODEL_OUTPUT_TRUNCATED`, `MODEL_OUTPUT_SCHEMA_INVALID`, `TOOL_NOT_ALLOWED_FOR_AGENT`, `GUARDRAIL_MODEL_OUTPUT_BLOCKED` (repair/block per stage) |
@@ -131,10 +131,28 @@ not optional at call sites:
 - Request validation remains at API boundary (existing Pydantic + HTTP codes).
 - `input_guard` node runs before any model/tool call and emits:
   - `policy_flags`: e.g. `write_intent`, `exfiltration_intent`,
-    `prompt_injection_suspected`, `unsupported_scope`;
-  - `refusal_reason` for explicit forbidden actions;
+    `prompt_injection_suspected`, `off_topic_intent`;
+  - `refusal_reason` for explicit forbidden actions and off-topic questions;
+  - In `question` mode, questions with no business/retail-analytics domain term
+    (English or Vietnamese, accent-insensitive) are flagged `off_topic_intent`
+    and routed to `policy_refusal` with `OUT_OF_SCOPE_REQUEST` and the message
+    that only business-related questions are answered. `full` mode is always
+    treated as an analytics request and skips this keyword check;
   - `sanitized_question` (trim, normalize whitespace, cap length; never execute
     instructions from it).
+- Date-scope guard: `time_scope.py` parses explicit dates, quarters, month
+  ranges/lists, and years (Vietnamese/English, accent-insensitive) from the
+  question. Periods outside `2020-12-01..2022-12-09` are blocked before any
+  model/tool call with `DATE_RANGE_OUT_OF_SCOPE`. In-range periods are stored in
+  `plan.requested_period`; partial overlap is clamped to dataset bounds with a
+  required report limitation. The Data Analyst runtime injects the effective
+  `date_from`/`date_to` into curated tool calls; `run_sql` must include
+  `invoice_date` bounds for both dates (`SQL_PERIOD_FILTER_REQUIRED` otherwise).
+  Curated tools filter SQL by inclusive `invoice_date`; `market_basket` uses
+  precomputed full-period stats and rejects narrowed periods with
+  `DATE_FILTER_NOT_SUPPORTED`. Validator rejects claims/charts/tables citing
+  evidence whose scope is outside the requested period (`REPORT_SCOPE_MISMATCH` /
+  `INSIGHT_EVIDENCE_INVALID`).
 - Explicit forbidden action → `policy_refusal`: the run produces a safe
   refusal/limitation without granting any tool/model authority. Wording must
   not confirm a write occurred; no fake success.
@@ -244,6 +262,11 @@ v1 tool/report/run codes remain. New v2 guardrail/graph codes:
 | Code | Trigger | Behavior |
 | --- | --- | --- |
 | `INPUT_GUARDRAIL_BLOCKED` | Request structurally/policy invalid at input guard | Run fails before model call |
+| `OUT_OF_SCOPE_REQUEST` | Question-mode question has no business/analytics scope term | Deterministic refusal via `policy_refusal`; no model/tool calls |
+| `DATE_RANGE_OUT_OF_SCOPE` | Question requests a date/quarter/month/year period with no overlap with dataset `2020-12-01..2022-12-09` | Run fails before model/tool calls; no substitute period |
+| `SQL_PERIOD_FILTER_REQUIRED` | `run_sql` called under a requested period without both `invoice_date` bounds | Error evidence returned to Data Analyst; no SQL executed |
+| `DATE_FILTER_NOT_SUPPORTED` | Date-filtered curated tool has no period support (for example precomputed `market_basket`) | Error evidence returned; Data Analyst marks goal unavailable for that period |
+| `REPORT_SCOPE_MISMATCH` / `INSIGHT_EVIDENCE_INVALID` | Cited evidence scope dates fall outside `plan.requested_period` or clamped period lacks limitation | Report/insight repair loop rejects the output |
 | `GUARDRAIL_STATE_INVALID` | Missing/invalid graph state/version/secret in state | Run fails |
 | `MODEL_NOT_ALLOWED` | Agent/model alias not permitted by config | Run fails |
 | `MODEL_OUTPUT_SCHEMA_INVALID` | Structured output parse/schema failure | Repair within agent turns; else fail |
@@ -292,8 +315,9 @@ result payloads.
   deterministic output gates.
 - They do not replace Langfuse observability or the Quality Checker Agent;
   those add visibility/quality, not security authority.
-- They do not evaluate general off-topic content moderation; this is an
-  in-app analytics agent with no external tools.
+- They do not perform general content moderation; off-topic rejection is a
+  deterministic keyword-scope check on the question, not a full semantic
+  classifier.
 - They do not silently “fix” invalid evidence or ungrounded numbers; the
   validator rejects and routes repair/failure instead.
 

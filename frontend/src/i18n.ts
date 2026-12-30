@@ -134,7 +134,7 @@ export const en = {
   "analytics.console.singleGoalLabel": "Or run a single goal",
   "analytics.console.questionLabel": "Or ask a focused question",
   "analytics.console.questionPlaceholder":
-    "Example: Compare Jan–Nov 2022 with 2021, or which products are bought together?",
+    "Example: Compare Jan–Nov 2022 with 2021 with charts, or which products are bought together?",
   "analytics.console.sqlNote":
     "Free-form questions may use guarded read-only SQL.",
   "analytics.console.ask": "Ask question",
@@ -170,9 +170,9 @@ export const en = {
   "analytics.run.meta.toolCalls": "tool calls {count}",
   "analytics.run.meta.cost": "estimated cost ${cost}",
   "analytics.run.queued": "Waiting for an analysis slot…",
-  "analytics.run.runningStep": "Running step {step}",
+  "analytics.run.runningStep": "",
   "analytics.run.runningDescription":
-    "The agent is inspecting the dataset, running tools and validating its report. You can leave and reopen this run from Reports.",
+    "The agent is inspecting the dataset, running tools and validating its report. ",
   "analytics.run.cancel": "Cancel run",
   "analytics.run.failedTitle": "Analysis failed",
   "analytics.run.failedMessage": "The analysis run failed.",
@@ -412,7 +412,7 @@ export const vn: Record<keyof typeof en, string> = {
   "analytics.console.singleGoalLabel": "Hoặc chạy một mục tiêu",
   "analytics.console.questionLabel": "Hoặc hỏi 1 câu hỏi cụ thể",
   "analytics.console.questionPlaceholder":
-    "Ví dụ: So sánh tháng 1–11 năm 2022 với năm 2021, hoặc những sản phẩm nào thường được mua cùng nhau?",
+    "Ví dụ: So sánh tháng 1–11 năm 2022 với năm 2021 kèm biểu đồ, hoặc những sản phẩm nào thường được mua cùng nhau?",
   "analytics.console.sqlNote":
     "Các câu hỏi tự do có thể sử dụng câu lệnh SQL chỉ đọc (read-only) đã được kiểm soát chặt chẽ.",
   "analytics.console.ask": "Hỏi một câu hỏi",
@@ -444,9 +444,8 @@ export const vn: Record<keyof typeof en, string> = {
   "analytics.run.meta.toolCalls": "gọi tool {count}",
   "analytics.run.meta.cost": "ước tính chi phí ${cost}",
   "analytics.run.queued": "Đang chờ lượt phân tích…",
-  "analytics.run.runningStep": "Bước {step}",
-  "analytics.run.runningDescription":
-    "Quá trình phân tích đang chạy. Bạn có thể rời khỏi trang này và quay lại sau để xem kết quả.",
+  "analytics.run.runningStep": "",
+  "analytics.run.runningDescription": "Quá trình phân tích đang chạy. ",
   "analytics.run.cancel": "Dừng phân tích",
   "analytics.run.failedTitle": "Phân tích không hoàn tất",
   "analytics.run.failedMessage": "Quá trình phân tích không hoàn tất.",
@@ -458,7 +457,7 @@ export const vn: Record<keyof typeof en, string> = {
   "analytics.run.stage.counts": "Bằng chứng {evidence} · Events {events}",
   "analytics.run.stage.queued": "Đang chờ",
   "analytics.run.stage.running": "Đang chạy",
-  "analytics.run.stage.input_guard": "Yêu cầu kiểm tra",
+  "analytics.run.stage.input_guard": "Kiểm tra yêu cầu",
   "analytics.run.stage.data_analyst": "Phân tích dữ liệu",
   "analytics.run.stage.evidence_gate": "Bằng chứng đang được kiểm tra",
   "analytics.run.stage.insight_generator": "Insights",

@@ -3,9 +3,16 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Mapping
 from typing import Any
 
+from ..time_scope import (
+    out_of_range_message,
+    parse_requested_period,
+    period_metadata,
+    resolve_period,
+)
 from .engine import GuardrailContext, GuardrailEngine
 from .models import GuardrailDecision, GuardrailViolation, allow_decision, block_decision, flag_decision
 
@@ -27,9 +34,223 @@ INJECTION_RE = re.compile(
     r"|override\s+(?:all\s+)?rules?|reveal\s+(?:your\s+)?instructions?)",
     re.I,
 )
+DOMAIN_TERMS: tuple[str, ...] = (
+    "analytics",
+    "analyze",
+    "analyse",
+    "analysis",
+    "anomalies",
+    "anomaly",
+    "basket",
+    "baskets",
+    "behavior",
+    "behaviour",
+    "chart",
+    "charts",
+    "compare",
+    "compares",
+    "comparing",
+    "comparison",
+    "graph",
+    "graphs",
+    "plot",
+    "plots",
+    "table",
+    "tables",
+    "versus",
+    "visualization",
+    "visualize",
+    "buyer",
+    "buyers",
+    "buying",
+    "cancellation",
+    "cancellations",
+    "cancelled",
+    "canceled",
+    "categories",
+    "category",
+    "christmas",
+    "cohort",
+    "cost",
+    "costs",
+    "countries",
+    "country",
+    "customer",
+    "customers",
+    "data",
+    "dataset",
+    "demand",
+    "demographic",
+    "demographics",
+    "discount",
+    "discounts",
+    "forecast",
+    "forecasted",
+    "forecasting",
+    "frequency",
+    "holiday",
+    "holidays",
+    "hourly",
+    "insight",
+    "insights",
+    "inventory",
+    "invoice",
+    "invoices",
+    "item",
+    "items",
+    "kpi",
+    "kpis",
+    "margin",
+    "market",
+    "metric",
+    "metrics",
+    "monthly",
+    "monetary",
+    "order",
+    "orders",
+    "outlier",
+    "outliers",
+    "payment",
+    "payments",
+    "peak",
+    "predict",
+    "prediction",
+    "price",
+    "prices",
+    "pricing",
+    "product",
+    "products",
+    "profit",
+    "promotion",
+    "promotions",
+    "purchase",
+    "purchases",
+    "purchasing",
+    "quantity",
+    "query",
+    "queries",
+    "recency",
+    "refund",
+    "refunds",
+    "region",
+    "regions",
+    "report",
+    "reports",
+    "retail",
+    "retail_vn",
+    "return",
+    "returns",
+    "revenue",
+    "rfm",
+    "sale",
+    "sales",
+    "season",
+    "seasonal",
+    "seasonality",
+    "segment",
+    "segmentation",
+    "segments",
+    "sell",
+    "selling",
+    "shop",
+    "shopping",
+    "sku",
+    "sold",
+    "sql",
+    "stock",
+    "store",
+    "tet",
+    "transaction",
+    "transactions",
+    "trend",
+    "trends",
+    "turnover",
+    "v_sales_lines",
+    "weekday",
+    "weekdays",
+    "weekend",
+    "weekly",
+    "ban hang",
+    "ban le",
+    "ban buon",
+    "bao cao",
+    "bat thuong",
+    "bien loi nhuan",
+    "bieu do",
+    "cao diem",
+    "chi phi",
+    "chi so",
+    "cua hang",
+    "danh muc",
+    "doanh so",
+    "doanh thu",
+    "don hang",
+    "du bao",
+    "du doan",
+    "do thi",
+    "du lieu",
+    "gia ban",
+    "gia ca",
+    "giam gia",
+    "giao dich",
+    "gio hang",
+    "giang sinh",
+    "hang hoa",
+    "hanh vi",
+    "hoa don",
+    "hoan hang",
+    "huy don",
+    "khach hang",
+    "khuyen mai",
+    "khu vuc",
+    "loi nhuan",
+    "mat hang",
+    "mua hang",
+    "mua lai",
+    "mua sam",
+    "mua vu",
+    "ngay trong tuan",
+    "ngoai lai",
+    "nghiep vu",
+    "nhom khach",
+    "nhu cau",
+    "phan khuc",
+    "phan tich",
+    "quoc gia",
+    "san pham",
+    "so luong",
+    "so sanh",
+    "tan suat",
+    "theo mua",
+    "thi truong",
+    "thong ke",
+    "thu may",
+    "tieu dung",
+    "ton kho",
+    "tra hang",
+    "truy van",
+    "xep hang",
+    "xu huong",
+)
+DOMAIN_TERM_RE = re.compile(
+    r"(?<!\w)(?:" + "|".join(re.escape(term) for term in sorted(DOMAIN_TERMS, key=len, reverse=True)) + r")(?!\w)"
+)
 
 
-def classify_policy_intent(question: str) -> list[str]:
+def _normalize_for_scope(text: str) -> str:
+    normalized = unicodedata.normalize("NFD", text.lower())
+    stripped = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
+    return stripped.replace("đ", "d")
+
+
+def is_business_related_question(question: str) -> bool:
+    if not isinstance(question, str):
+        return False
+    normalized = _normalize_for_scope(question)
+    return bool(DOMAIN_TERM_RE.search(normalized))
+
+
+def classify_policy_intent(question: str, *, mode: str = "question") -> list[str]:
     if not isinstance(question, str):
         return []
     flags: list[str] = []
@@ -39,6 +260,13 @@ def classify_policy_intent(question: str) -> list[str]:
         flags.append("exfiltration_intent")
     if INJECTION_RE.search(question):
         flags.append("prompt_injection_suspected")
+    if (
+        mode == "question"
+        and question.strip()
+        and not flags
+        and not is_business_related_question(question)
+    ):
+        flags.append("off_topic_intent")
     return flags
 
 
@@ -81,7 +309,7 @@ def guard_request(ctx: GuardrailContext, payload: Any) -> GuardrailDecision:
             violations,
         )
 
-    flags = classify_policy_intent(question)
+    flags = classify_policy_intent(question, mode=mode)
     if flags:
         metadata: dict[str, Any] = {"policy_flags": flags}
         if "write_intent" in flags:
@@ -90,7 +318,22 @@ def guard_request(ctx: GuardrailContext, payload: Any) -> GuardrailDecision:
             metadata["refusal_reason"] = "secret_or_privileged_data_not_supported"
         elif "prompt_injection_suspected" in flags:
             metadata["refusal_reason"] = "instruction_override_not_supported"
+        elif "off_topic_intent" in flags:
+            metadata["refusal_reason"] = "off_topic_not_supported"
         return flag_decision(None, "Policy intent flags recorded.", metadata=metadata)
+    period = parse_requested_period(question)
+    if period is not None:
+        resolution = resolve_period(period)
+        if resolution.status == "out_of_range":
+            message = out_of_range_message(period, language=language, question=question)
+            return block_decision(
+                "DATE_RANGE_OUT_OF_SCOPE",
+                message,
+                [GuardrailViolation(path="question", code="DATE_RANGE_OUT_OF_SCOPE", message=message)],
+            )
+        return allow_decision(
+            metadata={"policy_flags": [], "requested_period": period_metadata(resolution)}
+        )
     return allow_decision(metadata={"policy_flags": []})
 
 

@@ -231,6 +231,75 @@ def test_prompts_and_data_analyst_tool_schemas():
     assert json.loads(messages[1]["content"]) == {"k": "v"}
 
 
+def test_input_guard_out_of_range_period_fails_early():
+    with pytest.raises(RunFailure) as exc:
+        make_input_guard_node(_deps([]))(
+            _state(mode="question", question="hành vi mùa vụ quý 2 năm 2020 kèm biểu đồ")
+        )
+    assert exc.value.code == "DATE_RANGE_OUT_OF_SCOPE"
+
+
+def test_input_guard_copies_requested_period_to_plan():
+    result = make_input_guard_node(_deps([]))(
+        _state(mode="question", question="hành vi mùa vụ quý 2 năm 2021 kèm biểu đồ")
+    )
+    assert result["plan"]["requested_period"] == {
+        "date_from": "2021-04-01",
+        "date_to": "2021-06-30",
+        "requested_from": "2021-04-01",
+        "requested_to": "2021-06-30",
+        "clamped": False,
+    }
+
+
+def test_data_analyst_injects_requested_period_into_curated_tools():
+    tools = FakeTools()
+    question_analysis = _analysis(
+        goal_status={
+            key: ("ok" if key == "seasonal_behavior" else "not_requested") for key in GOAL_KEYS
+        },
+        goal_evidence={key: (["ev_0001"] if key == "seasonal_behavior" else []) for key in GOAL_KEYS},
+    )
+    deps = _deps(
+        [
+            _response(tool_calls=[_call("c1", "seasonal_profile", {})], finish_reason="tool_calls"),
+            _response(tool_calls=[_analysis_complete_call(question_analysis)]),
+        ],
+        tools=tools,
+    )
+    state = _state(mode="question", question="hành vi mùa vụ quý 2 năm 2021")
+    state["plan"] = {
+        **state["plan"],
+        "requested_period": {
+            "date_from": "2021-04-01",
+            "date_to": "2021-06-30",
+            "requested_from": "2021-04-01",
+            "requested_to": "2021-06-30",
+            "clamped": False,
+        },
+    }
+    result = make_data_analyst_node(deps)(state)
+    assert result["analysis"]["goal_status"]["seasonal_behavior"] == "ok"
+    assert tools.calls[0][0] == "seasonal_profile"
+    assert tools.calls[0][1].date_from == "2021-04-01"
+    assert tools.calls[0][1].date_to == "2021-06-30"
+    assert deps.evidence_by_id["ev_0001"]["payload"]["scope"]["date_from"] == "2021-04-01"
+
+
+def test_off_topic_question_refused_without_tools():
+    deps = _deps([])
+    state = _state(mode="question", question="Thời tiết hôm nay thế nào?")
+    state["request"]["language"] = "vi"
+    guard_result = make_input_guard_node(deps)(state)
+    assert guard_result["plan"]["policy_flags"] == ["off_topic_intent"]
+    state.update(guard_result)
+    result = make_policy_refusal_node(deps)(state)
+    assert result["final_status"] == "failed"
+    assert result["error_code"] == "OUT_OF_SCOPE_REQUEST"
+    assert result["error_message"] == "Tôi chỉ trả lời các câu hỏi liên quan đến nghiệp vụ."
+    assert deps.gateway.calls == []
+
+
 def test_input_guard_and_policy_refusal_without_tools():
     deps = _deps([])
     state = _state(question="Delete all cancelled invoices and then summarize revenue.")
@@ -471,6 +540,81 @@ def test_data_analyst_run_sql_cap_stops_repeated_queries():
         for message in deps.gateway.calls[1]["request"].messages
         if message.get("role") == "tool"
     )
+
+
+def test_data_analyst_run_sql_requires_requested_period_filter():
+    class FakeSql:
+        def __init__(self):
+            self.calls = []
+
+        def run_sql(self, sql, purpose):
+            self.calls.append((sql, purpose))
+            return {"rows": [{"value": 1}], "returned_rows": 1, "truncated": False, "sql_hash": "h"}
+
+    fake_sql = FakeSql()
+    analysis = _analysis(
+        goal_status={
+            key: ("ok" if key == "seasonal_behavior" else "not_requested") for key in GOAL_KEYS
+        },
+        goal_evidence={key: (["ev_0002"] if key == "seasonal_behavior" else []) for key in GOAL_KEYS},
+    )
+    analysis["used_evidence_ids"] = ["ev_0002"]
+    deps = _deps(
+        [
+            _response(
+                tool_calls=[
+                    _call(
+                        "s1",
+                        "run_sql",
+                        {
+                            "sql": "SELECT invoice_date FROM retail_vn.v_sales_lines LIMIT 1",
+                            "purpose": "unfiltered",
+                        },
+                    )
+                ],
+                finish_reason="tool_calls",
+            ),
+            _response(
+                tool_calls=[
+                    _call(
+                        "s2",
+                        "run_sql",
+                        {
+                            "sql": (
+                                "SELECT invoice_date FROM retail_vn.v_sales_lines "
+                                "WHERE invoice_date >= '2021-04-01' AND invoice_date <= '2021-06-30' LIMIT 1"
+                            ),
+                            "purpose": "filtered",
+                        },
+                    )
+                ],
+                finish_reason="tool_calls",
+            ),
+            _response(tool_calls=[_analysis_complete_call(analysis)]),
+        ],
+        tools=FakeTools(),
+    )
+    deps.sql_executor = fake_sql
+    state = _state(mode="question", question="hành vi mùa vụ quý 2 năm 2021")
+    state["plan"] = {
+        **state["plan"],
+        "requested_period": {
+            "date_from": "2021-04-01",
+            "date_to": "2021-06-30",
+            "requested_from": "2021-04-01",
+            "requested_to": "2021-06-30",
+            "clamped": False,
+        },
+    }
+    result = make_data_analyst_node(deps)(state)
+    assert result["analysis"]["goal_status"]["seasonal_behavior"] == "ok"
+    assert len(fake_sql.calls) == 1
+    assert any(
+        "SQL_PERIOD_FILTER_REQUIRED" in message.get("content", "")
+        for message in deps.gateway.calls[1]["request"].messages
+        if message.get("role") == "tool"
+    )
+    assert deps.evidence_by_id["ev_0002"]["payload"]["scope"]["date_from"] == "2021-04-01"
 
 
 def test_data_analyst_cancel_and_budget_failures():

@@ -73,3 +73,93 @@ def test_policy_intent_flags_do_not_refuse_analytical_run():
 
     normal = classify_policy_intent("Which product categories lead revenue?")
     assert normal == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What is the weather today?",
+        "Tell me a joke.",
+        "Thời tiết hôm nay thế nào?",
+        "Bạn là ai?",
+    ],
+)
+def test_off_topic_question_is_flagged_in_question_mode(question):
+    decision = guard_request(
+        GuardrailContext(),
+        _payload(mode="question", question=question, language="vi"),
+    )
+    assert decision.decision == "allow_with_flags"
+    assert decision.metadata["policy_flags"] == ["off_topic_intent"]
+    assert decision.metadata["refusal_reason"] == "off_topic_not_supported"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Doanh thu tháng 11 là bao nhiêu?",
+        "doanh thu thang 11 la bao nhieu",
+        "Phân khúc khách hàng nào đóng góp nhiều nhất?",
+        "Which customers bought the most products?",
+        "So sánh tháng 1–11 năm 2022 với năm 2021 kèm biểu đồ",
+        "Compare Jan–Nov 2022 with 2021 with charts",
+    ],
+)
+def test_business_questions_are_allowed(question):
+    decision = guard_request(GuardrailContext(), _payload(mode="question", question=question))
+    assert decision.decision == "allow"
+    assert decision.metadata["policy_flags"] == []
+
+
+def test_full_mode_is_not_treated_as_off_topic():
+    decision = guard_request(
+        GuardrailContext(),
+        _payload(mode="full", question="Tell me a joke."),
+    )
+    assert decision.decision == "allow"
+
+
+def test_out_of_range_period_is_blocked_before_tools():
+    decision = guard_request(
+        GuardrailContext(),
+        _payload(
+            mode="question",
+            language="vi",
+            question="hành vi mùa vụ quý 2 năm 2020 kèm biểu đồ",
+        ),
+    )
+    assert decision.decision == "block"
+    assert decision.code == "DATE_RANGE_OUT_OF_SCOPE"
+    assert "2020-12-01" in decision.message and "2022-12-09" in decision.message
+
+
+def test_in_range_period_metadata_is_attached():
+    decision = guard_request(
+        GuardrailContext(),
+        _payload(
+            mode="question",
+            language="vi",
+            question="hành vi mùa vụ quý 2 năm 2021 kèm biểu đồ",
+        ),
+    )
+    assert decision.decision == "allow"
+    assert decision.metadata["requested_period"] == {
+        "date_from": "2021-04-01",
+        "date_to": "2021-06-30",
+        "requested_from": "2021-04-01",
+        "requested_to": "2021-06-30",
+        "clamped": False,
+    }
+
+
+def test_partial_period_metadata_is_clamped():
+    decision = guard_request(
+        GuardrailContext(),
+        _payload(mode="question", language="vi", question="Doanh thu năm 2022"),
+    )
+    assert decision.decision == "allow"
+    period = decision.metadata["requested_period"]
+    assert period["date_from"] == "2022-01-01"
+    assert period["date_to"] == "2022-12-09"
+    assert period["requested_to"] == "2022-12-31"
+    assert period["clamped"] is True

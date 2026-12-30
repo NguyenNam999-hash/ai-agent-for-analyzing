@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -97,36 +98,61 @@ class GetSemanticsArgs(StrictModel):
     section: Literal["scope", "tables", "metrics", "caveats"] | None = None
 
 
+class DateRangeFields(StrictModel):
+    date_from: str | None = Field(
+        default=None,
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="Optional inclusive invoice_date lower bound (YYYY-MM-DD).",
+    )
+    date_to: str | None = Field(
+        default=None,
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="Optional inclusive invoice_date upper bound (YYYY-MM-DD).",
+    )
+
+    @model_validator(mode="after")
+    def _validate_date_order(self) -> "DateRangeFields":
+        if self.date_from and self.date_to:
+            try:
+                start = date.fromisoformat(self.date_from)
+                end = date.fromisoformat(self.date_to)
+            except ValueError as exc:
+                raise ValueError("date_from and date_to must be valid YYYY-MM-DD dates.") from exc
+            if start > end:
+                raise ValueError("date_from must be on or before date_to.")
+        return self
+
+
 class RunSqlArgs(StrictModel):
     sql: str = Field(min_length=1, max_length=20_000, description="One read-only PostgreSQL SELECT statement")
     purpose: str = Field(min_length=1, max_length=200, description="Short audit label for why this query is needed")
 
 
-class ProductPreferencesArgs(StrictModel):
+class ProductPreferencesArgs(DateRangeFields):
     limit: int = Field(default=10, ge=1, le=20)
     category: str | None = Field(default=None, max_length=40)
 
 
-class SeasonalProfileArgs(StrictModel):
+class SeasonalProfileArgs(DateRangeFields):
     include_partial_months: bool = False
     include_holiday_comparison: bool = True
 
 
-class CustomerSegmentsArgs(StrictModel):
+class CustomerSegmentsArgs(DateRangeFields):
     inactive_days: int = Field(default=180, ge=1, le=730)
     high_value_percentile: float = Field(default=80, ge=50, le=99)
     regular_min_invoices: int = Field(default=3, ge=2, le=10)
 
 
-class PurchaseTrendsArgs(StrictModel):
+class PurchaseTrendsArgs(DateRangeFields):
     include_partial_months: bool = False
 
 
-class DetectAnomaliesArgs(StrictModel):
+class DetectAnomaliesArgs(DateRangeFields):
     top_n: int = Field(default=10, ge=1, le=20)
 
 
-class MarketBasketArgs(StrictModel):
+class MarketBasketArgs(DateRangeFields):
     min_support: float = Field(default=0.005, ge=0.001, le=0.1)
     min_confidence: float = Field(default=0.2, ge=0.05, le=1.0)
     min_lift: float = Field(default=1.5, ge=1.0, le=20.0)
@@ -372,10 +398,19 @@ class RunBudgetState(StrictModel):
     policy_violations: int = Field(default=0, ge=0)
 
 
+class RequestedPeriod(StrictModel):
+    date_from: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    date_to: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    requested_from: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    requested_to: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    clamped: bool = False
+
+
 class RunPlanState(StrictModel):
     goals: list[GoalKey] = Field(default_factory=list, max_length=6)
     focus: str | None = Field(default=None, max_length=2000)
     policy_flags: list[str] = Field(default_factory=list, max_length=20)
+    requested_period: RequestedPeriod | None = None
 
 
 class RouteRecord(StrictModel):

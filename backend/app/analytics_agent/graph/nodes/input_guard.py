@@ -25,6 +25,9 @@ def make_input_guard_node(deps: NodeDeps):
             )
         plan = dict(state.get("plan") or {})
         plan["policy_flags"] = list(decision.metadata.get("policy_flags", []))
+        requested_period = decision.metadata.get("requested_period")
+        if isinstance(requested_period, dict):
+            plan["requested_period"] = requested_period
         return {"plan": plan}
 
     return wrap_node("input_guard", _node, runtime=deps.runtime)

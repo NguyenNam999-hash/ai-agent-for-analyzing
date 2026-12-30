@@ -44,6 +44,9 @@ def make_insight_generator_node(deps: NodeDeps):
             "analysis": analysis,
             "evidence": evidence_payloads(deps, list(evidence_ids)),
         }
+        requested_period = (state.get("plan") or {}).get("requested_period")
+        if isinstance(requested_period, dict):
+            payload["requested_period"] = requested_period
         if state.get("quality_review"):
             payload["quality_review"] = state.get("quality_review")
         if state.get("validation_violations"):

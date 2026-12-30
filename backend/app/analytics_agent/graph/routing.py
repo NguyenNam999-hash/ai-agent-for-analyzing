@@ -49,7 +49,7 @@ def route_after_input_guard(state: Any) -> str:
         return "fail"
     plan = field(state, "plan", {}) or {}
     flags = set(field(plan, "policy_flags", []) or [])
-    if flags & {"write_intent", "exfiltration_intent"}:
+    if flags & {"write_intent", "exfiltration_intent", "off_topic_intent"}:
         return "policy_refusal"
     return "data_analyst"
 

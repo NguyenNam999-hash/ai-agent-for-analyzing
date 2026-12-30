@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from ...contracts import COMPLETE_ANALYSIS_TOOL, V2_TOOL_ARG_MODELS, AnalysisComplete
 from ...errors import RunFailure, ToolError
 from ...prompts import build_v2_messages
+from ...time_scope import sql_respects_period
 from ...tool_schemas import build_data_analyst_tool_schemas
 from ..wrapper import wrap_node
 from . import (
@@ -143,6 +144,9 @@ def make_data_analyst_node(deps: NodeDeps):
         budget = copy_budget(state)
         request = state.get("request") or {}
         plan = state.get("plan") or {}
+        requested_period = plan.get("requested_period")
+        if not isinstance(requested_period, dict):
+            requested_period = None
         insights = state.get("insights") or {}
         followup_request = state.get("followup_request") or (
             insights.get("needs_more_evidence") if isinstance(insights, dict) else None
@@ -156,6 +160,8 @@ def make_data_analyst_node(deps: NodeDeps):
             "focus": plan.get("focus") or state.get("focus"),
             "followup_request": followup_request,
         }
+        if requested_period is not None:
+            user_payload["requested_period"] = requested_period
         messages = build_v2_messages("data_analyst", user_payload)
         new_evidence_ids: list[str] = []
         seen_in_call: set[str] = set()
@@ -302,6 +308,18 @@ def make_data_analyst_node(deps: NodeDeps):
                     new_evidence_ids.append(evidence_id)
                     messages.append(_tool_message(call, deps.evidence_by_id[evidence_id]["payload"]))
                     continue
+                if requested_period is not None:
+                    date_model = V2_TOOL_ARG_MODELS.get(name)
+                    if (
+                        date_model is not None
+                        and "date_from" in date_model.model_fields
+                        and "date_to" in date_model.model_fields
+                    ):
+                        parsed_args = {
+                            **parsed_args,
+                            "date_from": requested_period.get("date_from"),
+                            "date_to": requested_period.get("date_to"),
+                        }
                 decision = deps.runtime.evaluate_guardrail(
                     "tool_pre",
                     state,
@@ -353,6 +371,33 @@ def make_data_analyst_node(deps: NodeDeps):
                         code="TOOL_INVALID_ARGS",
                         message="Tool arguments failed schema validation.",
                         violations=violations,
+                    )
+                    new_evidence_ids.append(evidence_id)
+                    messages.append(_tool_message(call, deps.evidence_by_id[evidence_id]["payload"]))
+                    continue
+
+                if (
+                    name == "run_sql"
+                    and requested_period is not None
+                    and not sql_respects_period(
+                        args.sql,  # type: ignore[attr-defined]
+                        str(requested_period.get("date_from") or ""),
+                        str(requested_period.get("date_to") or ""),
+                    )
+                ):
+                    evidence_id, _ = _record_error(
+                        name,
+                        arguments=args.model_dump(mode="json"),
+                        code="SQL_PERIOD_FILTER_REQUIRED",
+                        message=(
+                            "run_sql must filter invoice_date to the requested period using both "
+                            f"date_from '{requested_period.get('date_from')}' and "
+                            f"date_to '{requested_period.get('date_to')}'."
+                        ),
+                        hint=(
+                            "Add WHERE invoice_date >= 'date_from'::date AND "
+                            "invoice_date <= 'date_to'::date, or use a curated tool with date_from/date_to."
+                        ),
                     )
                     new_evidence_ids.append(evidence_id)
                     messages.append(_tool_message(call, deps.evidence_by_id[evidence_id]["payload"]))
@@ -429,7 +474,16 @@ def make_data_analyst_node(deps: NodeDeps):
                         row_count = _row_count(data)
                         elapsed_ms = int((time.perf_counter() - started) * 1000)
                     evidence_id = _next_evidence_id(deps)
-                    scope = deps.scope()
+                    if isinstance(data, dict) and isinstance(data.get("scope"), dict):
+                        scope = data["scope"]
+                    elif requested_period is not None and name != "get_dataset_semantics":
+                        scope = {
+                            **deps.scope(),
+                            "date_from": requested_period.get("date_from"),
+                            "date_to": requested_period.get("date_to"),
+                        }
+                    else:
+                        scope = deps.scope()
                     payload = {
                         "ok": True,
                         "evidence_id": evidence_id,

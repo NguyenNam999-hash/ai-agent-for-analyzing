@@ -30,6 +30,8 @@ def make_validator_node(deps: NodeDeps):
                 ],
                 "budget": budget,
             }
+        plan = state.get("plan") or {}
+        requested_period = plan.get("requested_period") if isinstance(plan, dict) else None
         document, violations = validate_report_v2(
             raw_report,
             run_mode=request.get("mode", "full"),
@@ -38,6 +40,7 @@ def make_validator_node(deps: NodeDeps):
             as_of_date=request.get("as_of_date", deps.as_of_date),
             evidence_by_id=dict(deps.evidence_by_id),
             secret_values=deps.secret_values,
+            requested_period=requested_period if isinstance(requested_period, dict) else None,
         )
         if violations:
             budget["repair_count"] = int(budget.get("repair_count", 0) or 0) + 1
