@@ -27,7 +27,8 @@ TOOL_DESCRIPTIONS = {
         "Writes, multiple statements, other schemas, locking clauses and dangerous functions are rejected. "
         "PII/row-level identifiers are rejected: customer_id/PII columns may only appear inside count(...), "
         "SELECT * over sensitive relations is rejected, and JSON/array row-packing functions are rejected; "
-        "return aggregate analytics only. Prefer curated tools for the six core goals."
+        "app/auth/user/account/role data is outside allowed relations and rejected. "
+        "Return aggregate analytics only. Prefer curated tools for the six core goals."
     ),
     "product_preferences": (
         "Curated clean-sales ranking: top products by revenue, units and invoice count; category revenue shares; "

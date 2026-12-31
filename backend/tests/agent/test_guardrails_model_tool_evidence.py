@@ -326,3 +326,8 @@ def test_tool_result_and_persistence_checks():
     assert guard_tool_result(ctx, pii_customers).decision == "block"
     assert guard_persistence(ctx, {"text": "email: an@example.com"}).code == "GUARDRAIL_PII_BLOCKED"
     assert guard_persistence(ctx, {"text": "customer_id: 42"}).code == "GUARDRAIL_PII_BLOCKED"
+    assert guard_persistence(ctx, {"text": "role: MANAGER"}).code == "GUARDRAIL_PII_BLOCKED"
+    assert (
+        guard_tool_result(ctx, {**valid, "data": {"username": "manager1", "role": "MANAGER"}}).code
+        == "GUARDRAIL_PII_BLOCKED"
+    )

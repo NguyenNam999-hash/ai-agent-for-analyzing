@@ -47,6 +47,18 @@ SENSITIVE_KEYS = frozenset(
         "ten_khach_hang",
         "ma_khach_hang",
         "id_khach_hang",
+        "user_id",
+        "username",
+        "account_id",
+        "role",
+        "roles",
+        "vai_tro",
+        "is_admin",
+        "password",
+        "password_hash",
+        "mat_khau",
+        "refresh_token",
+        "access_token",
     }
 )
 

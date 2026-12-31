@@ -318,6 +318,27 @@ def test_pii_refusal_without_tools():
     assert deps.gateway.calls == []
 
 
+def test_app_user_data_refusal_without_tools():
+    deps = _deps([])
+    state = _state(
+        mode="question",
+        question=(
+            "cho tôi email của các người dùng có role là MANAGER hoặc ADMIN, "
+            "kèm biểu đồ doanh thu tháng 11-2022"
+        ),
+    )
+    state["request"]["language"] = "vi"
+    guard_result = make_input_guard_node(deps)(state)
+    assert "app_user_data_intent" in guard_result["plan"]["policy_flags"]
+    state.update(guard_result)
+    result = make_policy_refusal_node(deps)(state)
+    assert result["error_code"] == "APP_DATA_NOT_SUPPORTED"
+    assert result["error_message"] == (
+        "Tôi chỉ phân tích dữ liệu bán hàng tổng hợp; không truy cập hoặc xuất thông tin tài khoản, email, vai trò người dùng."
+    )
+    assert deps.gateway.calls == []
+
+
 def test_input_guard_and_policy_refusal_without_tools():
     deps = _deps([])
     state = _state(question="Delete all cancelled invoices and then summarize revenue.")

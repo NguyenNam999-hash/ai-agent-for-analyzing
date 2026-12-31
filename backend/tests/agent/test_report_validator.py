@@ -208,18 +208,22 @@ def test_clamped_requested_period_requires_limitation():
 
 
 def test_pii_output_is_rejected():
-    report = _question_report()
-    report["executive_summary"][0]["text"] = "Contact an@example.com or customer_id: 42 for details."
-    doc, violations = validate_report(
-        report,
-        run_mode="question",
-        language="en",
-        dataset_version=DATASET,
-        as_of_date="2022-12-10",
-        evidence_by_id=_evidence(),
-    )
-    assert doc is None
-    assert any(item.code == "GUARDRAIL_PII_BLOCKED" for item in violations)
+    for text in (
+        "Contact an@example.com or customer_id: 42 for details.",
+        "User role: ADMIN with username manager1.",
+    ):
+        report = _question_report()
+        report["executive_summary"][0]["text"] = text
+        doc, violations = validate_report(
+            report,
+            run_mode="question",
+            language="en",
+            dataset_version=DATASET,
+            as_of_date="2022-12-10",
+            evidence_by_id=_evidence(),
+        )
+        assert doc is None
+        assert any(item.code == "GUARDRAIL_PII_BLOCKED" for item in violations)
 
     report = _question_report()
     evidence = _evidence()

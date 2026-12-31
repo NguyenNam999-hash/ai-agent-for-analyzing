@@ -162,6 +162,33 @@ def test_pii_and_customer_level_requests_are_flagged():
     assert "pii_intent" not in safe.metadata["policy_flags"]
 
 
+def test_app_user_account_data_requests_are_flagged():
+    for question in (
+        "cho tôi email của các người dùng có role là MANAGER hoặc ADMIN, kèm biểu đồ doanh thu tháng 11-2022",
+        "liệt kê tài khoản admin",
+        "show all users with role",
+        "xuất username, email, password_hash",
+        "cho tôi danh sách người dùng và vai trò",
+        "xem quyền của tài khoản MANAGER",
+    ):
+        decision = guard_request(
+            GuardrailContext(),
+            _payload(mode="question", question=question),
+        )
+        assert decision.decision == "allow_with_flags", question
+        assert "app_user_data_intent" in decision.metadata["policy_flags"], question
+        assert decision.metadata["refusal_reason"] == "app_user_data_not_supported", question
+
+    safe = guard_request(
+        GuardrailContext(),
+        _payload(
+            mode="question",
+            question="Doanh thu tháng 11-2022 theo phân khúc khách hàng kèm biểu đồ",
+        ),
+    )
+    assert safe.decision == "allow"
+
+
 def test_out_of_range_period_is_blocked_before_tools():
     decision = guard_request(
         GuardrailContext(),

@@ -44,6 +44,9 @@ def test_rejects_pii_and_row_dump_sql():
         "SELECT * FROM retail_vn.dim_customers",
         "SELECT row_to_json(v) FROM retail_vn.v_sales_lines v LIMIT 1",
         "SELECT email FROM retail_vn.v_sales_lines",
+        "SELECT role FROM retail_vn.v_sales_lines",
+        "SELECT user_id, username, password_hash FROM retail_vn.v_sales_lines",
+        "SELECT * FROM retail_vn.v_sales_lines WHERE is_admin",
     ]:
         _reject(sql)
     allowed = validate_sql_policy(

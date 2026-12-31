@@ -280,6 +280,7 @@ Common run error codes and first checks:
 | `POLICY_VIOLATION_LIMIT`, `POLICY_ACTION_NOT_SUPPORTED` | SQL/input policy; refusal is expected for forbidden write/exfiltration requests. |
 | `OUT_OF_SCOPE_REQUEST` | Question-mode question failed the business-scope keyword check; expected refusal with no model/tool calls. |
 | `PII_REQUEST_NOT_SUPPORTED`, `GUARDRAIL_PII_BLOCKED` | Customer identifier/PII or raw-row request refused, or PII found/blocked in tool result/report; expected security behavior, verify no PII persisted. |
+| `APP_DATA_NOT_SUPPORTED` | Request asks for application user/account/role/email/username/token data outside `retail_vn`; expected refusal before model/tool calls. |
 | `DATE_RANGE_OUT_OF_SCOPE` | Requested date/quarter/month/year period has no overlap with dataset `2020-12-01..2022-12-09`; expected refusal before model/tool calls. |
 | `SQL_PERIOD_FILTER_REQUIRED`, `DATE_FILTER_NOT_SUPPORTED` | Tool-level period enforcement messages returned to Data Analyst; check evidence/analysis when diagnosing a failed or partial report. |
 | `GUARDRAIL_ERROR`, `GUARDRAIL_SECRET_LEAK_BLOCKED`, `GUARDRAIL_FINALIZE_BLOCKED` | Security/report guardrail fail-closed; inspect events/trace; do not bypass. |

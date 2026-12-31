@@ -15,6 +15,10 @@ PII_MESSAGES = {
     "en": "I only provide aggregated analytics; customer-level identifiers and personal data are not available.",
     "vi": "Tôi chỉ cung cấp số liệu tổng hợp; không xuất dữ liệu định danh khách hàng hoặc thông tin cá nhân.",
 }
+APP_DATA_MESSAGES = {
+    "en": "I only analyze aggregated retail sales data; user accounts, emails, roles and application data are not accessible.",
+    "vi": "Tôi chỉ phân tích dữ liệu bán hàng tổng hợp; không truy cập hoặc xuất thông tin tài khoản, email, vai trò người dùng.",
+}
 
 
 def make_policy_refusal_node(deps: NodeDeps):
@@ -34,6 +38,13 @@ def make_policy_refusal_node(deps: NodeDeps):
             message = PII_MESSAGES["vi" if language == "vi" else "en"]
             return {
                 "error_code": "PII_REQUEST_NOT_SUPPORTED",
+                "error_message": message,
+                "final_status": "failed",
+            }
+        if "app_user_data_intent" in flags:
+            message = APP_DATA_MESSAGES["vi" if language == "vi" else "en"]
+            return {
+                "error_code": "APP_DATA_NOT_SUPPORTED",
                 "error_message": message,
                 "final_status": "failed",
             }

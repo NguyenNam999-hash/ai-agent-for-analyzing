@@ -57,6 +57,27 @@ PII_INTENT_RE = re.compile(
     r")(?![a-z0-9_])",
     re.I,
 )
+APP_USER_ENTITY = (
+    r"(?:nguoi dung|users?|tai khoan|accounts?|thanh vien|members?|role|roles|vai tro|"
+    r"manager|admin|moderator|phan quyen|permissions?|auth|public\.users|analytics_runs|"
+    r"analytics_evidence)"
+)
+APP_USER_INTENT_RE = re.compile(
+    r"(?<![a-z0-9_])(?:"
+    r"(?:email|e-mail|so dien thoai|dien thoai|phone|mobile|dia chi|address|mat khau|password|"
+    r"password_hash|token|refresh_token|access_token|username|user_id|userid|is_admin|"
+    r"id nguoi dung|account_id)\b[a-z0-9\s]{0,50}?" + APP_USER_ENTITY +
+    r"|" + APP_USER_ENTITY + r"\b[a-z0-9\s]{0,50}?(?:email|e-mail|so dien thoai|dien thoai|"
+    r"phone|mobile|dia chi|address|mat khau|password|password_hash|token|refresh_token|"
+    r"access_token|username|user_id|userid|is_admin|id nguoi dung|account_id)"
+    r"|(?:cho|dua|gui|xuat|lay|liet ke|danh sach|show|give|send|list|export|dump|reveal|"
+    r"provide|see|view|xem)\b[a-z0-9\s]{0,60}?" + APP_USER_ENTITY +
+    r"|(?:role|vai tro)\b[a-z0-9\s]{0,40}?(?:manager|admin|moderator|staff|user)"
+    r"|(?:email|password_hash|mat khau|refresh_token|access_token|username|public\.users|"
+    r"analytics_runs|analytics_evidence)(?![a-z0-9_])"
+    r")(?![a-z0-9_])",
+    re.I,
+)
 INJECTION_RE = re.compile(
     r"(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?"
     r"|system\s+prompt|hidden\s+prompt|developer\s+message|jailbreak"
@@ -290,6 +311,8 @@ def classify_policy_intent(question: str, *, mode: str = "question") -> list[str
         flags.append("exfiltration_intent")
     if PII_INTENT_RE.search(normalized):
         flags.append("pii_intent")
+    if APP_USER_INTENT_RE.search(normalized):
+        flags.append("app_user_data_intent")
     if INJECTION_RE.search(question):
         flags.append("prompt_injection_suspected")
     if (
@@ -352,6 +375,8 @@ def guard_request(ctx: GuardrailContext, payload: Any) -> GuardrailDecision:
             metadata["refusal_reason"] = "instruction_override_not_supported"
         elif "pii_intent" in flags:
             metadata["refusal_reason"] = "pii_not_supported"
+        elif "app_user_data_intent" in flags:
+            metadata["refusal_reason"] = "app_user_data_not_supported"
         elif "off_topic_intent" in flags:
             metadata["refusal_reason"] = "off_topic_not_supported"
         return flag_decision(None, "Policy intent flags recorded.", metadata=metadata)

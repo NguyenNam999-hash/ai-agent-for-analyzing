@@ -50,6 +50,20 @@ PII_COLUMN_NAMES = frozenset(
         "ten_khach_hang",
         "so_dien_thoai",
         "dia_chi",
+        "role",
+        "roles",
+        "vai_tro",
+        "user_id",
+        "userid",
+        "username",
+        "account_id",
+        "is_admin",
+        "password",
+        "password_hash",
+        "mat_khau",
+        "token",
+        "refresh_token",
+        "access_token",
     }
 )
 SENSITIVE_RELATIONS = frozenset(

@@ -83,6 +83,20 @@ PII_FIELD_NAMES = frozenset(
         "mobile",
         "address",
         "dia_chi",
+        "role",
+        "roles",
+        "vai_tro",
+        "user_id",
+        "userid",
+        "username",
+        "account_id",
+        "is_admin",
+        "password",
+        "password_hash",
+        "mat_khau",
+        "token",
+        "refresh_token",
+        "access_token",
     }
 )
 
@@ -94,6 +108,20 @@ PII_TEXT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(
             r"\b(?:customer[_ ]?id|id\s+(?:c(?:ủ|u)a\s+)?kh[áa]ch\s+h[àa]ng|"
             r"m[ãa]\s+kh[áa]ch\s+h[àa]ng)\b\s*[:=]\s*\d+",
+            re.I,
+        ),
+    ),
+    (
+        "role_assignment",
+        re.compile(
+            r"\b(?:role|vai\s+tr[òo])\b\s*(?:l[àa]|is|[:=])?\s*(?:manager|admin|moderator|staff|user)\b",
+            re.I,
+        ),
+    ),
+    (
+        "credential_field_assignment",
+        re.compile(
+            r"\b(?:password_hash|mat\s+kh[ẩa]u|refresh_token|access_token|user_id|is_admin)\b\s*[:=]\s*\S+",
             re.I,
         ),
     ),
