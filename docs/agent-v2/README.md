@@ -127,6 +127,7 @@ guardrails and the report validator.
 | [10-delivery-plan.md](10-delivery-plan.md) | Phased migration from v1, acceptance checklist, risks, rollback |
 | [11-implementation-status.md](11-implementation-status.md) | v2 implementation status, phase evidence, final baseline, open items |
 | [12-operations-runbook.md](12-operations-runbook.md) | Operator procedures: tracing/keys, dataset reload, retention/backup, rollback, incident response |
+| [13-node-flow.md](13-node-flow.md) | Node flow diagram: graph nodes, routing conditions, budgets, hard constraints |
 
 ## Recommended reading order
 
